@@ -88,7 +88,7 @@ class FirestoreBookingRepository implements BookingRepository {
 
     try {
       return await _guard(
-        () => _db.runTransaction((tx) async {
+        () => _transact((tx) async {
           final lockSnap = await tx.get(lockRef);
           final userSnap = await tx.get(userRef);
           final now = _now();
@@ -139,7 +139,7 @@ class FirestoreBookingRepository implements BookingRepository {
     final bookingRef = _bookings.doc(bookingId);
 
     return _guard(
-      () => _db.runTransaction((tx) async {
+      () => _transact((tx) async {
         final bookingSnap = await tx.get(bookingRef);
         if (!bookingSnap.exists) throw const BookingNotActiveError();
 
@@ -183,7 +183,7 @@ class FirestoreBookingRepository implements BookingRepository {
     final bookingRef = _bookings.doc(bookingId);
 
     return _guard(
-      () => _db.runTransaction((tx) async {
+      () => _transact((tx) async {
         final snap = await tx.get(bookingRef);
         if (!snap.exists) throw const BookingNotActiveError();
 
@@ -200,6 +200,21 @@ class FirestoreBookingRepository implements BookingRepository {
         });
       }),
     );
+  }
+
+  Future<T> _transact<T>(Future<T> Function(Transaction tx) body) async {
+    BookingError? failure;
+    final result = await _db.runTransaction<T?>((tx) async {
+      failure = null;
+      try {
+        return await body(tx);
+      } on BookingError catch (e) {
+        failure = e;
+        return null;
+      }
+    });
+    if (failure != null) throw failure!;
+    return result as T;
   }
 
   Future<T> _guard<T>(Future<T> Function() body) async {
