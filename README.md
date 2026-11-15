@@ -103,4 +103,8 @@ Known limitation: a student could edit their own `activeBookings` map to get aro
 
 ## Design note: a bug I hit while building the transaction
 
-TODO: write this yourself, 3–5 bullets, after you hit the bug.
+- **What I saw:** testing the 2-booking cap in Chrome, my third booking was blocked, but the snackbar said "Something went wrong. Please try again." instead of "You already have 2 active bookings."
+- **Narrowing it down:** Firestore showed no third booking, so the cap check itself worked. The problem was only in the message. `errorText()` falls back to the generic message when the error isn't a `BookingError`, so the error must have lost its type somewhere between the transaction and the UI.
+- **Cause:** I was throwing `BookingLimitError` (and `SlotTakenError`) inside the `runTransaction` callback. On web, the Firestore SDK runs the transaction through JavaScript and passes back its own wrapped error, not the Dart object I threw. That means the race-condition message "Someone just booked this" would also have shown up as the generic error during the viva test.
+- **Fix:** a small `_transact` helper catches `BookingError` inside the callback, stores it, returns `null` so the transaction ends cleanly, and rethrows it after `runTransaction` finishes. This is safe because every check runs before any `tx.set`, so an early return commits zero writes. I also reset the stored error at the start of each attempt, because Firestore can run the callback more than once.
+- **Lesson:** a correct check isn't enough if the user can't tell why they were refused. I now check the actual message the user sees, not just what happened in the database.
