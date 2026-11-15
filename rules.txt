@@ -1,0 +1,92 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function member() {
+      return request.auth != null
+        && request.auth.token.email.lower().matches('[^@]+@([a-z0-9-]+[.])*iba[.]edu[.]pk');
+    }
+
+    function isAdmin() {
+      return member()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function onlyChanges(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+
+    function bookingAfter(id) {
+      return getAfter(/databases/$(database)/documents/bookings/$(id)).data;
+    }
+
+    match /users/{uid} {
+      allow read: if member() && (request.auth.uid == uid || isAdmin());
+
+      allow create: if member()
+        && request.auth.uid == uid
+        && request.resource.data.uid == uid
+        && request.resource.data.role == 'student';
+
+      allow update: if member() && (
+        (request.auth.uid == uid && onlyChanges(['name', 'activeBookings']))
+        || (isAdmin() && onlyChanges(['activeBookings']))
+      );
+
+      allow delete: if false;
+    }
+
+    match /rooms/{roomId} {
+      allow read: if member();
+      allow write: if isAdmin();
+
+      match /slots/{slotKey} {
+        allow read: if member();
+
+        allow create: if member()
+          && request.resource.data.userId == request.auth.uid
+          && bookingAfter(request.resource.data.bookingId).userId == request.auth.uid;
+
+        allow update: if member() && (
+          (resource.data.bookingId == null
+            && request.resource.data.userId == request.auth.uid
+            && bookingAfter(request.resource.data.bookingId).userId == request.auth.uid)
+          || (request.resource.data.bookingId == null
+            && (resource.data.userId == request.auth.uid || isAdmin()))
+        );
+
+        allow delete: if false;
+      }
+    }
+
+    match /bookings/{bookingId} {
+      allow read: if member();
+
+      allow create: if member()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'active'
+        && request.resource.data.slotStart > request.time
+        && request.resource.data.slotEnd == request.resource.data.slotStart + duration.value(30, 'm')
+        && getAfter(/databases/$(database)/documents/rooms/$(request.resource.data.roomId)/slots/$(request.resource.data.slotKey)).data.bookingId == bookingId;
+
+      allow update: if member()
+        && resource.data.status == 'active'
+        && onlyChanges(['status', 'cancelledBy', 'updatedAt'])
+        && (
+          (resource.data.userId == request.auth.uid
+            && request.resource.data.status == 'cancelled'
+            && request.resource.data.cancelledBy == request.auth.uid
+            && request.time < resource.data.slotStart)
+          || (resource.data.userId == request.auth.uid
+            && request.resource.data.status == 'completed'
+            && request.time >= resource.data.slotStart
+            && request.time < resource.data.slotEnd)
+          || (isAdmin()
+            && request.resource.data.status == 'cancelled'
+            && request.resource.data.cancelledBy == request.auth.uid)
+        );
+
+      allow delete: if false;
+    }
+  }
+}

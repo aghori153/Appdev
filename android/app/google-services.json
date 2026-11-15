@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "765628761990",
+    "project_id": "roombook-9957b",
+    "storage_bucket": "roombook-9957b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:765628761990:android:04d45d231ac4f080c5ce07",
+        "android_client_info": {
+          "package_name": "pk.edu.iba.roombook"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAtTEChlmoJKQwoWeuNAsbP8T8PPYGpRTs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
