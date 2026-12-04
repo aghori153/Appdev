@@ -1,0 +1,47 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isValidNewPost() {
+      let post = request.resource.data;
+      return post.keys().hasOnly([
+          'title', 'description', 'category', 'type', 'location',
+          'ownerId', 'ownerEmail', 'status', 'claimedBy', 'createdAt'
+        ])
+        && post.title is string && post.title.size() > 0
+        && post.location is string && post.location.size() > 0
+        && post.type in ['lost', 'found']
+        && post.ownerId == request.auth.uid
+        && post.status == 'open'
+        && post.claimedBy == null
+        && post.createdAt == request.time;
+    }
+
+    function isOwnerEdit() {
+      return resource.data.ownerId == request.auth.uid
+        && !request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(['ownerId', 'ownerEmail', 'status', 'claimedBy', 'claimedAt', 'createdAt']);
+    }
+
+    function isValidClaim() {
+      return resource.data.status == 'open'
+        && resource.data.ownerId != request.auth.uid
+        && request.resource.data.status == 'claimed'
+        && request.resource.data.claimedBy == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'claimedBy', 'claimedAt']);
+    }
+
+    match /posts/{postId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && isValidNewPost();
+      allow update: if signedIn() && (isOwnerEdit() || isValidClaim());
+      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+    }
+  }
+}
