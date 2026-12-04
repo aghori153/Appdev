@@ -65,7 +65,7 @@ class _LoginPageState extends State<LoginPage> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Icon(
-                          Icons.travel_explore_rounded,
+                          Icons.search,
                           size: 56,
                           color: theme.colorScheme.primary,
                         ),
