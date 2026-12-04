@@ -12,6 +12,7 @@ import '../../domain/usecases/watch_posts.dart';
 import '../cubit/posts_cubit.dart';
 import '../cubit/posts_state.dart';
 import 'create_post_page.dart';
+import '../widgets/filter_bar.dart';
 import '../widgets/post_card.dart';
 import '../widgets/status_message.dart';
 
@@ -70,44 +71,62 @@ class PostsView extends StatelessWidget {
         icon: const Icon(Icons.add),
         label: const Text('Post item'),
       ),
-      body: BlocBuilder<PostsCubit, PostsState>(
-        builder: (context, state) {
-          return switch (state) {
-            PostsLoading() => const Center(child: CircularProgressIndicator()),
-            PostsEmpty() => const StatusMessage(
-                icon: Icons.inventory_2_outlined,
-                title: 'No open posts',
-                message: 'Lost or found something on campus? '
-                    'Tap Post item so others can see.',
-              ),
-            PostsError(:final message) => StatusMessage(
-                icon: Icons.cloud_off_outlined,
-                title: 'Could not load posts',
-                message: message,
-                actionLabel: 'Try again',
-                onAction: () => context.read<PostsCubit>().start(),
-              ),
-            PostsLoaded(:final posts) => ListView.separated(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  AppSpacing.md,
-                  AppSpacing.md,
-                  96,
-                ),
-                itemCount: posts.length,
-                separatorBuilder: (_, _) =>
-                    const SizedBox(height: AppSpacing.md),
-                itemBuilder: (context, index) {
-                  final post = posts[index];
-                  return PostCard(
-                    post: post,
-                    currentUserId: user.id,
-                    onClaim: () => _claim(context, post),
-                  );
-                },
-              ),
-          };
-        },
+      body: Column(
+        children: [
+          const FilterBar(),
+          const SizedBox(height: AppSpacing.sm),
+          Expanded(
+            child: BlocBuilder<PostsCubit, PostsState>(
+              builder: (context, state) {
+                return switch (state) {
+                  PostsLoading() =>
+                    const Center(child: CircularProgressIndicator()),
+                  PostsEmpty(:final filter) => filter.isDefault
+                      ? const StatusMessage(
+                          icon: Icons.inventory_2_outlined,
+                          title: 'No open posts',
+                          message: 'Lost or found something on campus? '
+                              'Tap Post item so others can see.',
+                        )
+                      : StatusMessage(
+                          icon: Icons.search_off,
+                          title: 'No matching posts',
+                          message: 'Try a different search or filter.',
+                          actionLabel: 'Clear filters',
+                          onAction: () =>
+                              context.read<PostsCubit>().clearFilters(),
+                        ),
+                  PostsError(:final message) => StatusMessage(
+                      icon: Icons.cloud_off_outlined,
+                      title: 'Could not load posts',
+                      message: message,
+                      actionLabel: 'Try again',
+                      onAction: () => context.read<PostsCubit>().start(),
+                    ),
+                  PostsLoaded(:final posts) => ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        AppSpacing.sm,
+                        AppSpacing.md,
+                        96,
+                      ),
+                      itemCount: posts.length,
+                      separatorBuilder: (_, _) =>
+                          const SizedBox(height: AppSpacing.md),
+                      itemBuilder: (context, index) {
+                        final post = posts[index];
+                        return PostCard(
+                          post: post,
+                          currentUserId: user.id,
+                          onClaim: () => _claim(context, post),
+                        );
+                      },
+                    ),
+                };
+              },
+            ),
+          ),
+        ],
       ),
     );
   }

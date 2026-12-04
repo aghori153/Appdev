@@ -7,6 +7,7 @@ import '../../domain/failures/post_failure.dart';
 import '../../domain/usecases/claim_post.dart';
 import '../../domain/usecases/filter_posts.dart';
 import '../../domain/usecases/watch_posts.dart';
+import 'posts_filter.dart';
 import 'posts_state.dart';
 
 class PostsCubit extends Cubit<PostsState> {
@@ -23,7 +24,10 @@ class PostsCubit extends Cubit<PostsState> {
   final ClaimPost _claimPostUseCase;
   final FilterPosts _filterPostsUseCase;
   StreamSubscription<List<Post>>? _subscription;
-  List<Post> _allPosts = const [];
+  List<Post>? _allPosts;
+  PostsFilter _filter = const PostsFilter();
+
+  PostsFilter get filter => _filter;
 
   void start() {
     emit(const PostsLoading());
@@ -41,6 +45,32 @@ class PostsCubit extends Cubit<PostsState> {
     );
   }
 
+  void setStatus(PostStatus? status) {
+    _updateFilter(PostsFilter(
+      status: status,
+      category: _filter.category,
+      query: _filter.query,
+    ));
+  }
+
+  void setCategory(PostCategory? category) {
+    _updateFilter(PostsFilter(
+      status: _filter.status,
+      category: category,
+      query: _filter.query,
+    ));
+  }
+
+  void setQuery(String query) {
+    _updateFilter(PostsFilter(
+      status: _filter.status,
+      category: _filter.category,
+      query: query,
+    ));
+  }
+
+  void clearFilters() => _updateFilter(const PostsFilter());
+
   Future<String?> claim(Post post, String userId) async {
     try {
       await _claimPostUseCase(post: post, userId: userId);
@@ -52,9 +82,22 @@ class PostsCubit extends Cubit<PostsState> {
     }
   }
 
+  void _updateFilter(PostsFilter filter) {
+    _filter = filter;
+    _emitVisible();
+  }
+
   void _emitVisible() {
-    final visible = _filterPostsUseCase(_allPosts, status: PostStatus.open);
-    emit(visible.isEmpty ? const PostsEmpty() : PostsLoaded(visible));
+    final posts = _allPosts;
+    if (posts == null) return;
+
+    final visible = _filterPostsUseCase(
+      posts,
+      status: _filter.status,
+      category: _filter.category,
+      query: _filter.query,
+    );
+    emit(visible.isEmpty ? PostsEmpty(_filter) : PostsLoaded(visible, _filter));
   }
 
   @override
