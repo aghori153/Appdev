@@ -21,7 +21,33 @@ final claimedPost = Post(
   location: 'Cafeteria',
   ownerId: 'alice',
   ownerEmail: 'alice@iba.edu.pk',
-  createdAt: DateTime(2026, 12, 4, 8, 15),
+  createdAt: DateTime(2026, 12, 4, 10, 0),
   status: PostStatus.claimed,
   claimedBy: 'carol',
 );
+
+final ownPost = Post(
+  id: 'post-3',
+  title: 'IBA student ID card',
+  description: 'Blue lanyard, ERP starts with 29',
+  category: PostCategory.idCard,
+  type: PostType.lost,
+  location: 'Main gate',
+  ownerId: 'bob',
+  ownerEmail: 'bob@iba.edu.pk',
+  createdAt: DateTime(2026, 12, 4, 10, 5),
+);
+
+final chargerPost = Post(
+  id: 'post-4',
+  title: 'Anker USB-C charger',
+  description: 'White 20W brick, no cable',
+  category: PostCategory.charger,
+  type: PostType.found,
+  location: 'Tabba Academic Block, Room 12',
+  ownerId: 'carol',
+  ownerEmail: 'carol@iba.edu.pk',
+  createdAt: DateTime(2026, 12, 4, 9, 50),
+);
+
+final seededPosts = [ownPost, claimedPost, chargerPost, openPost];

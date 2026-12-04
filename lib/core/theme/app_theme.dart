@@ -8,6 +8,7 @@ class AppTheme {
 
   static ThemeData get light {
     final scheme = ColorScheme.fromSeed(seedColor: AppColors.brand);
+    final textTheme = ThemeData(colorScheme: scheme).textTheme;
     final rounded = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(AppSpacing.radius),
     );
@@ -21,7 +22,7 @@ class AppTheme {
         foregroundColor: scheme.onSurface,
         centerTitle: false,
         elevation: 0,
-        titleTextStyle: TextStyle(
+        titleTextStyle: textTheme.titleLarge?.copyWith(
           color: scheme.onSurface,
           fontSize: 22,
           fontWeight: FontWeight.w700,
@@ -49,7 +50,10 @@ class AppTheme {
         style: FilledButton.styleFrom(
           minimumSize: const Size.fromHeight(52),
           shape: rounded,
-          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          textStyle: textTheme.labelLarge?.copyWith(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
       chipTheme: ChipThemeData(
