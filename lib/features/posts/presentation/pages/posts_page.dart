@@ -11,6 +11,7 @@ import '../../domain/usecases/filter_posts.dart';
 import '../../domain/usecases/watch_posts.dart';
 import '../cubit/posts_cubit.dart';
 import '../cubit/posts_state.dart';
+import 'create_post_page.dart';
 import '../widgets/post_card.dart';
 import '../widgets/status_message.dart';
 
@@ -62,6 +63,13 @@ class PostsView extends StatelessWidget {
           ),
         ],
       ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => CreatePostPage(user: user)),
+        ),
+        icon: const Icon(Icons.add),
+        label: const Text('Post item'),
+      ),
       body: BlocBuilder<PostsCubit, PostsState>(
         builder: (context, state) {
           return switch (state) {
@@ -70,7 +78,7 @@ class PostsView extends StatelessWidget {
                 icon: Icons.inventory_2_outlined,
                 title: 'No open posts',
                 message: 'Lost or found something on campus? '
-                    'Post it so others can see.',
+                    'Tap Post item so others can see.',
               ),
             PostsError(:final message) => StatusMessage(
                 icon: Icons.cloud_off_outlined,
@@ -80,7 +88,12 @@ class PostsView extends StatelessWidget {
                 onAction: () => context.read<PostsCubit>().start(),
               ),
             PostsLoaded(:final posts) => ListView.separated(
-                padding: const EdgeInsets.all(AppSpacing.md),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.md,
+                  AppSpacing.md,
+                  96,
+                ),
                 itemCount: posts.length,
                 separatorBuilder: (_, _) =>
                     const SizedBox(height: AppSpacing.md),
