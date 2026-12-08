@@ -52,35 +52,44 @@ class Skeleton extends StatelessWidget {
 }
 
 /// Placeholder shaped like a listing card: photo, title, details and price.
+/// The shimmer covers only the grey boxes, so the card itself stays visible.
 class ListingCardSkeleton extends StatelessWidget {
-  const ListingCardSkeleton({super.key});
+  const ListingCardSkeleton({super.key, this.animate = true});
+
+  final bool animate;
 
   @override
   Widget build(BuildContext context) {
-    return const Card(
+    return Card(
       child: Padding(
-        padding: EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AspectRatio(
-              aspectRatio: 16 / 10,
-              child: SkeletonBox(height: double.infinity, radius: AppRadius.md),
-            ),
-            AppSpacing.gapMd,
-            SkeletonBox(width: 180, height: 18),
-            AppSpacing.gapSm,
-            SkeletonBox(width: 120, height: 14),
-            AppSpacing.gapMd,
-            SkeletonBox(width: 140, height: 22),
-          ],
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Skeleton(
+          animate: animate,
+          child: const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AspectRatio(
+                aspectRatio: 16 / 10,
+                child: SkeletonBox(
+                  height: double.infinity,
+                  radius: AppRadius.md,
+                ),
+              ),
+              AppSpacing.gapMd,
+              SkeletonBox(width: 180, height: 18),
+              AppSpacing.gapSm,
+              SkeletonBox(width: 120, height: 14),
+              AppSpacing.gapMd,
+              SkeletonBox(width: 140, height: 22),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// A scrolling list of [ListingCardSkeleton]s for list screens' loading state.
+/// A list of [ListingCardSkeleton]s for list screens' loading state.
 class ListingListSkeleton extends StatelessWidget {
   const ListingListSkeleton({
     super.key,
@@ -93,16 +102,13 @@ class ListingListSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Skeleton(
-      animate: animate,
-      child: ListView.separated(
-        key: const Key('listing-skeleton'),
-        physics: const NeverScrollableScrollPhysics(),
-        padding: AppSpacing.screen,
-        itemCount: itemCount,
-        separatorBuilder: (_, _) => AppSpacing.gapLg,
-        itemBuilder: (_, _) => const ListingCardSkeleton(),
-      ),
+    return ListView.separated(
+      key: const Key('listing-skeleton'),
+      physics: const NeverScrollableScrollPhysics(),
+      padding: AppSpacing.screen,
+      itemCount: itemCount,
+      separatorBuilder: (_, _) => AppSpacing.gapLg,
+      itemBuilder: (_, _) => ListingCardSkeleton(animate: animate),
     );
   }
 }
