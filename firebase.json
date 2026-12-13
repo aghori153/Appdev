@@ -1,1 +1,36 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"bidcar-4845e","appId":"1:395430162478:android:98ed4b6bdf60fa22282fbf","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"bidcar-4845e","configurations":{"android":"1:395430162478:android:98ed4b6bdf60fa22282fbf","ios":"1:395430162478:ios:823fd1127a22a002282fbf","web":"1:395430162478:web:c71c87278202696e282fbf"}}}}}}
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "bidcar-4845e",
+          "appId": "1:395430162478:android:98ed4b6bdf60fa22282fbf",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "bidcar-4845e",
+          "configurations": {
+            "android": "1:395430162478:android:98ed4b6bdf60fa22282fbf",
+            "ios": "1:395430162478:ios:823fd1127a22a002282fbf",
+            "web": "1:395430162478:web:c71c87278202696e282fbf"
+          }
+        }
+      }
+    }
+  },
+  "emulators": {
+    "auth": {
+      "port": 9099
+    },
+    "firestore": {
+      "port": 8080
+    },
+    "ui": {
+      "enabled": true,
+      "port": 4000
+    },
+    "singleProjectMode": true
+  }
+}
