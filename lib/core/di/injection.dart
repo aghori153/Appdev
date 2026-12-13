@@ -1,19 +1,55 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:get_it/get_it.dart';
 import 'package:http/http.dart' as http;
+
+import '../../features/auth/data/datasources/auth_remote_data_source.dart';
+import '../../features/auth/data/repositories/auth_repository_impl.dart';
+import '../../features/auth/domain/repositories/auth_repository.dart';
+import '../../features/auth/domain/usecases/session_usecases.dart';
+import '../../features/auth/domain/usecases/sign_in.dart';
+import '../../features/auth/domain/usecases/sign_up.dart';
+import '../../features/auth/presentation/cubit/auth_cubit.dart';
 
 /// Service locator. Each layer gets its dependencies from here, so tests can
 /// swap a real repository for a mock with one `sl.registerSingleton` call.
 final sl = GetIt.instance;
 
-/// Registers everything the app needs. Called once from `main` before
-/// `runApp`. Order: external clients, then data sources, repositories, use
-/// cases and finally Cubits/Blocs, feature by feature.
+/// Registers everything the app needs. Called once from `main`, after
+/// Firebase is initialised. Order: external clients, then data sources,
+/// repositories, use cases and finally Cubits/Blocs, feature by feature.
 Future<void> configureDependencies() async {
   // External
-  sl.registerLazySingleton<http.Client>(http.Client.new);
+  sl
+    ..registerLazySingleton<http.Client>(http.Client.new)
+    ..registerLazySingleton<FirebaseAuth>(() => FirebaseAuth.instance)
+    ..registerLazySingleton<FirebaseFirestore>(
+      () => FirebaseFirestore.instance,
+    );
 
-  // Features register here as they are built: auth, listings, inspection,
-  // offers.
+  _registerAuth();
+}
+
+void _registerAuth() {
+  sl
+    ..registerLazySingleton(
+      () => AuthRemoteDataSource(auth: sl(), firestore: sl()),
+    )
+    ..registerLazySingleton<AuthRepository>(() => AuthRepositoryImpl(sl()))
+    ..registerLazySingleton(() => SignIn(sl()))
+    ..registerLazySingleton(() => SignUp(sl()))
+    ..registerLazySingleton(() => SignOut(sl()))
+    ..registerLazySingleton(() => GetCurrentUser(sl()))
+    ..registerLazySingleton(() => WatchAuthState(sl()))
+    // One session for the whole app, so a singleton.
+    ..registerLazySingleton(
+      () => AuthCubit(
+        watchAuthState: sl(),
+        signIn: sl(),
+        signUp: sl(),
+        signOut: sl(),
+      ),
+    );
 }
 
 /// Clears every registration. Used by tests between runs.

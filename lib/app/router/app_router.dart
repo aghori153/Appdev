@@ -2,23 +2,40 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/widgets/error_view.dart';
-import '../../features/listings/presentation/pages/listings_page.dart';
+import '../../features/auth/presentation/cubit/auth_cubit.dart';
+import '../../features/auth/presentation/pages/login_page.dart';
+import '../../features/auth/presentation/pages/sign_up_page.dart';
+import '../../features/auth/presentation/pages/splash_page.dart';
+import '../home/role_home_page.dart';
+import 'app_routes.dart';
+import 'auth_redirect.dart';
 
-/// Route paths, so screens never hard-code a string.
-abstract final class AppRoutes {
-  static const listings = '/';
-}
+export 'app_routes.dart';
 
-/// Builds the app's router. Auth-based redirects (splash, login, role
-/// screens) are added with the auth feature.
-GoRouter buildRouter({String initialLocation = AppRoutes.listings}) {
+/// Builds the app's router. It re-runs [authRedirect] every time the session
+/// changes, so logging in or out moves the user automatically.
+GoRouter buildRouter(AuthCubit authCubit, {String? initialLocation}) {
   return GoRouter(
-    initialLocation: initialLocation,
+    initialLocation: initialLocation ?? AppRoutes.splash,
+    refreshListenable: StreamRefreshListenable(authCubit.stream),
+    redirect: (context, state) =>
+        authRedirect(authCubit.state, state.matchedLocation),
     routes: [
       GoRoute(
-        path: AppRoutes.listings,
-        name: 'listings',
-        builder: (context, state) => const ListingsPage(),
+        path: AppRoutes.splash,
+        builder: (context, state) => const SplashPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.login,
+        builder: (context, state) => const LoginPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.signUp,
+        builder: (context, state) => const SignUpPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.home,
+        builder: (context, state) => const RoleHomePage(),
       ),
     ],
     errorBuilder: (context, state) => Scaffold(
@@ -26,7 +43,7 @@ GoRouter buildRouter({String initialLocation = AppRoutes.listings}) {
       body: ErrorView(
         title: 'Page not found',
         message: "We couldn't open ${state.uri.path}.",
-        onRetry: () => context.go(AppRoutes.listings),
+        onRetry: () => context.go(AppRoutes.home),
       ),
     ),
   );
