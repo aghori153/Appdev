@@ -10,6 +10,13 @@ class BidCarLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Whole-pixel sizes, so the badge edges render identically on every
+    // platform (fractional edges are anti-aliased differently).
+    final padding = (size * 0.18).roundToDouble();
+    final iconSize = (size * 0.8).roundToDouble();
+    final corner = (size * 0.3).roundToDouble();
+    final gap = (size * 0.3).roundToDouble();
+
     final scheme = Theme.of(context).colorScheme;
     final style = TextStyle(
       fontSize: size,
@@ -22,18 +29,18 @@ class BidCarLogo extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          padding: EdgeInsets.all(size * 0.18),
+          padding: EdgeInsets.all(padding),
           decoration: BoxDecoration(
             color: scheme.primary,
-            borderRadius: BorderRadius.circular(size * 0.3),
+            borderRadius: BorderRadius.circular(corner),
           ),
           child: Icon(
             Icons.directions_car_filled_rounded,
-            size: size * 0.8,
+            size: iconSize,
             color: scheme.onPrimary,
           ),
         ),
-        SizedBox(width: size * 0.3),
+        SizedBox(width: gap),
         Text.rich(
           TextSpan(
             children: [
