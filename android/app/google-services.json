@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "395430162478",
+    "project_id": "bidcar-4845e",
+    "storage_bucket": "bidcar-4845e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:395430162478:android:98ed4b6bdf60fa22282fbf",
+        "android_client_info": {
+          "package_name": "com.aghori.bidcar"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDwwu1FcYuX68Zvm1Qqw4vjDpo2eksTUVY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
