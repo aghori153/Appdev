@@ -1,0 +1,4 @@
+# Tags used by the test suite. `golden` is added by alchemist to every golden
+# test, so `flutter test --exclude-tags golden` skips them when needed.
+tags:
+  golden:
