@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:bidcar/core/error/failures.dart';
 import 'package:bidcar/features/auth/domain/entities/app_user.dart';
-import 'package:bidcar/features/auth/domain/entities/user_role.dart';
 import 'package:bidcar/features/auth/domain/usecases/session_usecases.dart';
 import 'package:bidcar/features/auth/domain/usecases/sign_in.dart';
 import 'package:bidcar/features/auth/domain/usecases/sign_up.dart';
@@ -17,8 +16,6 @@ import '../../../helpers/mocks.dart';
 void main() {
   late MockAuthRepository repository;
   late StreamController<AppUser?> session;
-
-  setUpAll(() => registerFallbackValue(UserRole.buyer));
 
   setUp(() {
     repository = MockAuthRepository();
@@ -54,9 +51,9 @@ void main() {
       build: buildCubit,
       act: (cubit) {
         cubit.start();
-        session.add(TestUsers.seller);
+        session.add(TestUsers.otherMember);
       },
-      expect: () => [const Authenticated(TestUsers.seller)],
+      expect: () => [const Authenticated(TestUsers.otherMember)],
     );
 
     blocTest<AuthCubit, AuthState>(
@@ -73,11 +70,14 @@ void main() {
   group('signIn', () {
     blocTest<AuthCubit, AuthState>(
       'emits loading then authenticated',
-      setUp: () => stubSignIn(const Right(TestUsers.buyer)),
+      setUp: () => stubSignIn(const Right(TestUsers.member)),
       build: buildCubit,
       act: (cubit) =>
           cubit.signIn(email: 'ali@example.com', password: 'pw1234'),
-      expect: () => [const AuthLoading(), const Authenticated(TestUsers.buyer)],
+      expect: () => [
+        const AuthLoading(),
+        const Authenticated(TestUsers.member),
+      ],
     );
 
     blocTest<AuthCubit, AuthState>(
@@ -99,7 +99,6 @@ void main() {
       name: 'Sara Ahmed',
       email: 'sara@example.com',
       password: 'secret123',
-      role: UserRole.seller,
     );
 
     blocTest<AuthCubit, AuthState>(
@@ -110,13 +109,12 @@ void main() {
             name: any(named: 'name'),
             email: any(named: 'email'),
             password: any(named: 'password'),
-            role: any(named: 'role'),
           ),
         ).thenAnswer((_) async {
           // Firebase reports the new account before the profile exists.
           session.add(null);
           await Future<void>.delayed(Duration.zero);
-          return const Right(TestUsers.seller);
+          return const Right(TestUsers.otherMember);
         });
       },
       build: buildCubit,
@@ -126,24 +124,23 @@ void main() {
       },
       expect: () => [
         const AuthLoading(),
-        const Authenticated(TestUsers.seller),
+        const Authenticated(TestUsers.otherMember),
       ],
     );
 
     blocTest<AuthCubit, AuthState>(
-      'emits the validation error for the inspector role',
+      'emits the validation error for a short password',
       build: buildCubit,
       act: (cubit) => cubit.signUp(
         const SignUpParams(
           name: 'Omar',
           email: 'omar@example.com',
-          password: 'secret123',
-          role: UserRole.inspector,
+          password: '123',
         ),
       ),
       expect: () => [
         const AuthLoading(),
-        const AuthError('Inspector accounts are created by BidCar staff.'),
+        const AuthError('Use at least 6 characters'),
       ],
     );
   });
@@ -155,7 +152,7 @@ void main() {
           when(() => repository.signOut())
               .thenAnswer((_) async => const Right(unit)),
       build: buildCubit,
-      seed: () => const Authenticated(TestUsers.buyer),
+      seed: () => const Authenticated(TestUsers.member),
       act: (cubit) => cubit.signOut(),
       expect: () => [const AuthLoading(), const Unauthenticated()],
     );

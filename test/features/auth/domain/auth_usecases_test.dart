@@ -12,7 +12,6 @@ import '../../../helpers/mocks.dart';
 void main() {
   late MockAuthRepository repository;
 
-  setUpAll(() => registerFallbackValue(UserRole.buyer));
   setUp(() => repository = MockAuthRepository());
 
   group('SignUp', () {
@@ -23,7 +22,6 @@ void main() {
       name: '  Ali Khan ',
       email: ' ali@example.com ',
       password: 'secret123',
-      role: UserRole.buyer,
     );
 
     test(
@@ -34,37 +32,21 @@ void main() {
             name: any(named: 'name'),
             email: any(named: 'email'),
             password: any(named: 'password'),
-            role: any(named: 'role'),
           ),
-        ).thenAnswer((_) async => const Right(TestUsers.buyer));
+        ).thenAnswer((_) async => const Right(TestUsers.member));
 
         final result = await signUp(valid);
 
-        expect(result, const Right(TestUsers.buyer));
+        expect(result, const Right(TestUsers.member));
         verify(
           () => repository.signUp(
             name: 'Ali Khan',
             email: 'ali@example.com',
             password: 'secret123',
-            role: UserRole.buyer,
           ),
         ).called(1);
       },
     );
-
-    test('refuses the inspector role without calling the repository', () async {
-      final result = await signUp(
-        const SignUpParams(
-          name: 'Omar',
-          email: 'omar@example.com',
-          password: 'secret123',
-          role: UserRole.inspector,
-        ),
-      );
-
-      expect(result.getLeft().toNullable(), isA<ValidationFailure>());
-      verifyZeroInteractions(repository);
-    });
 
     test('refuses a short password without calling the repository', () async {
       final result = await signUp(
@@ -72,7 +54,6 @@ void main() {
           name: 'Ali',
           email: 'ali@example.com',
           password: '123',
-          role: UserRole.seller,
         ),
       );
 
@@ -91,7 +72,6 @@ void main() {
           name: any(named: 'name'),
           email: any(named: 'email'),
           password: any(named: 'password'),
-          role: any(named: 'role'),
         ),
       ).thenAnswer(
         (_) async => const Left(AuthFailure('Email already in use')),
@@ -114,13 +94,13 @@ void main() {
           email: any(named: 'email'),
           password: any(named: 'password'),
         ),
-      ).thenAnswer((_) async => const Right(TestUsers.seller));
+      ).thenAnswer((_) async => const Right(TestUsers.otherMember));
 
       final result = await signIn(
         const SignInParams(email: ' sara@example.com', password: 'pw1234'),
       );
 
-      expect(result, const Right(TestUsers.seller));
+      expect(result, const Right(TestUsers.otherMember));
       verify(
         () => repository.signIn(email: 'sara@example.com', password: 'pw1234'),
       ).called(1);
@@ -147,25 +127,32 @@ void main() {
 
     test('GetCurrentUser returns the stored session', () async {
       when(() => repository.currentUser())
-          .thenAnswer((_) async => const Right(TestUsers.buyer));
+          .thenAnswer((_) async => const Right(TestUsers.member));
 
-      expect(await GetCurrentUser(repository)(), const Right(TestUsers.buyer));
+      expect(await GetCurrentUser(repository)(), const Right(TestUsers.member));
     });
 
     test('WatchAuthState forwards the repository stream', () {
       when(() => repository.watchAuthState())
-          .thenAnswer((_) => Stream.fromIterable([null, TestUsers.buyer]));
+          .thenAnswer((_) => Stream.fromIterable([null, TestUsers.member]));
 
       expect(
         WatchAuthState(repository)(),
-        emitsInOrder([null, TestUsers.buyer, emitsDone]),
+        emitsInOrder([null, TestUsers.member, emitsDone]),
       );
     });
   });
 
-  test('UserRole.fromName falls back to buyer for unknown values', () {
-    expect(UserRole.fromName('seller'), UserRole.seller);
-    expect(UserRole.fromName('admin'), UserRole.buyer);
-    expect(UserRole.fromName(null), UserRole.buyer);
-  });
+  test(
+    'UserRole.fromName: only inspector is special, the rest are members',
+    () {
+      expect(UserRole.fromName('inspector'), UserRole.inspector);
+      expect(UserRole.fromName('user'), UserRole.user);
+      // Accounts from when buyers and sellers were separate become members.
+      expect(UserRole.fromName('buyer'), UserRole.user);
+      expect(UserRole.fromName('seller'), UserRole.user);
+      expect(UserRole.fromName('admin'), UserRole.user);
+      expect(UserRole.fromName(null), UserRole.user);
+    },
+  );
 }

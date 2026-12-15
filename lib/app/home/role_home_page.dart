@@ -5,10 +5,10 @@ import '../../core/widgets/loading_view.dart';
 import '../../features/auth/domain/entities/user_role.dart';
 import '../../features/auth/presentation/cubit/auth_cubit.dart';
 import '../../features/inspection/presentation/pages/inspector_queue_page.dart';
-import '../../features/inspection/presentation/pages/seller_requests_page.dart';
-import '../../features/listings/presentation/pages/listings_page.dart';
+import 'home_page.dart';
 
-/// The home route shows a different screen for each role.
+/// The home route: members get search and selling, inspectors get their
+/// inspection queue.
 class RoleHomePage extends StatelessWidget {
   const RoleHomePage({super.key});
 
@@ -20,8 +20,7 @@ class RoleHomePage extends StatelessWidget {
       return const Scaffold(body: LoadingView());
     }
     return switch (state.user.role) {
-      UserRole.buyer => const ListingsPage(),
-      UserRole.seller => const SellerRequestsPage(),
+      UserRole.user => const HomePage(),
       UserRole.inspector => const InspectorQueuePage(),
     };
   }

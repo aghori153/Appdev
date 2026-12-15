@@ -3,7 +3,6 @@ import 'package:fpdart/fpdart.dart';
 
 import '../../../../core/error/failures.dart';
 import '../../domain/entities/app_user.dart';
-import '../../domain/entities/user_role.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../datasources/auth_remote_data_source.dart';
 
@@ -44,14 +43,12 @@ class AuthRepositoryImpl implements AuthRepository {
     required String name,
     required String email,
     required String password,
-    required UserRole role,
   }) {
     return _guard(
       () async => (await _remote.signUp(
         name: name,
         email: email,
         password: password,
-        role: role,
       )).toEntity(),
     );
   }

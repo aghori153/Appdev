@@ -52,7 +52,6 @@ class AuthRemoteDataSource {
     required String name,
     required String email,
     required String password,
-    required UserRole role,
   }) async {
     final credential = await _auth.createUserWithEmailAndPassword(
       email: email,
@@ -65,7 +64,8 @@ class AuthRemoteDataSource {
       uid: user.uid,
       email: email,
       name: name,
-      role: role,
+      // Everyone signs up as a general user; inspectors are set by an admin.
+      role: UserRole.user,
     );
     await _users.doc(user.uid).set(profile.toCreateMap());
     return profile;

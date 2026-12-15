@@ -6,6 +6,9 @@ import '../../features/auth/presentation/cubit/auth_cubit.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
 import '../../features/auth/presentation/pages/sign_up_page.dart';
 import '../../features/auth/presentation/pages/splash_page.dart';
+import '../../features/inspection/presentation/pages/my_listings_page.dart';
+import '../../features/listings/presentation/pages/listings_page.dart';
+import '../../features/listings/presentation/pages/spin_preview_page.dart';
 import '../home/role_home_page.dart';
 import 'app_routes.dart';
 import 'auth_redirect.dart';
@@ -36,6 +39,19 @@ GoRouter buildRouter(AuthCubit authCubit, {String? initialLocation}) {
       GoRoute(
         path: AppRoutes.home,
         builder: (context, state) => const RoleHomePage(),
+      ),
+      GoRoute(
+        path: AppRoutes.listings,
+        builder: (context, state) =>
+            ListingsPage(query: state.uri.queryParameters['q']),
+      ),
+      GoRoute(
+        path: AppRoutes.sell,
+        builder: (context, state) => const MyListingsPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.spinPreview,
+        builder: (context, state) => const SpinPreviewPage(),
       ),
     ],
     errorBuilder: (context, state) => Scaffold(

@@ -56,7 +56,7 @@ void main() {
   });
 
   group('signed in', () {
-    const state = Authenticated(TestUsers.buyer);
+    const state = Authenticated(TestUsers.member);
 
     test('leaves splash, login and sign-up for home', () {
       expect(authRedirect(state, AppRoutes.splash), AppRoutes.home);

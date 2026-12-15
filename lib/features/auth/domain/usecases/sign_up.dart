@@ -4,7 +4,6 @@ import 'package:fpdart/fpdart.dart';
 import '../../../../core/error/failures.dart';
 import '../auth_validators.dart';
 import '../entities/app_user.dart';
-import '../entities/user_role.dart';
 import '../repositories/auth_repository.dart';
 
 class SignUpParams extends Equatable {
@@ -12,20 +11,18 @@ class SignUpParams extends Equatable {
     required this.name,
     required this.email,
     required this.password,
-    required this.role,
   });
 
   final String name;
   final String email;
   final String password;
-  final UserRole role;
 
   @override
-  List<Object?> get props => [name, email, password, role];
+  List<Object?> get props => [name, email, password];
 }
 
-/// Creates an account. Checks the inputs first, and refuses the inspector
-/// role: inspectors are BidCar staff, set up by an admin.
+/// Creates an account. Every new account is a general user who can both buy
+/// and sell, so there is no role to choose. Inputs are checked first.
 class SignUp {
   const SignUp(this._repository);
 
@@ -38,17 +35,10 @@ class SignUp {
         AuthValidators.password(params.password);
     if (error != null) return Left(ValidationFailure(error));
 
-    if (!UserRole.selfService.contains(params.role)) {
-      return const Left(
-        ValidationFailure('Inspector accounts are created by BidCar staff.'),
-      );
-    }
-
     return _repository.signUp(
       name: params.name.trim(),
       email: params.email.trim(),
       password: params.password,
-      role: params.role,
     );
   }
 }

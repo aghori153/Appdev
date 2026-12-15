@@ -1,5 +1,4 @@
 import 'package:bidcar/core/theme/app_theme.dart';
-import 'package:bidcar/features/auth/domain/entities/user_role.dart';
 import 'package:bidcar/features/auth/domain/usecases/sign_up.dart';
 import 'package:bidcar/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:bidcar/features/auth/presentation/pages/login_page.dart';
@@ -28,12 +27,7 @@ Future<void> pumpPage(WidgetTester tester, Widget page, AuthCubit cubit) {
 void main() {
   setUpAll(() {
     registerFallbackValue(
-      const SignUpParams(
-        name: '',
-        email: '',
-        password: '',
-        role: UserRole.buyer,
-      ),
+      const SignUpParams(name: '', email: '', password: ''),
     );
   });
 
@@ -113,13 +107,19 @@ void main() {
   });
 
   group('SignUpPage', () {
-    testWidgets('offers only the buyer and seller roles', (tester) async {
+    testWidgets('has no role picker: one account to buy and sell', (
+      tester,
+    ) async {
       final cubit = mockAuthCubit(const Unauthenticated());
       await pumpPage(tester, const SignUpPage(), cubit);
 
-      expect(find.text('Buy'), findsOneWidget);
-      expect(find.text('Sell'), findsOneWidget);
-      expect(find.text('Inspector'), findsNothing);
+      expect(find.byType(SegmentedButton<Object>), findsNothing);
+      expect(find.text('Buy'), findsNothing);
+      expect(find.text('Sell'), findsNothing);
+      expect(
+        find.textContaining('buy inspected cars and sell'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('validates every field', (tester) async {
@@ -136,12 +136,11 @@ void main() {
       verifyNever(() => cubit.signUp(any()));
     });
 
-    testWidgets('submits the chosen role', (tester) async {
+    testWidgets('submits name, email and password', (tester) async {
       final cubit = mockAuthCubit(const Unauthenticated());
       when(() => cubit.signUp(any())).thenAnswer((_) async {});
       await pumpPage(tester, const SignUpPage(), cubit);
 
-      await tester.tap(find.text('Sell'));
       await tester.enterText(
         find.byKey(const Key('signup-name')),
         'Sara Ahmed',
@@ -163,7 +162,6 @@ void main() {
             name: 'Sara Ahmed',
             email: 'sara@example.com',
             password: 'secret123',
-            role: UserRole.seller,
           ),
         ),
       ).called(1);

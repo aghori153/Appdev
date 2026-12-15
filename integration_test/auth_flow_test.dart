@@ -28,29 +28,29 @@ void main() {
   testWidgets('sign up, restart and stay logged in, then log out', (
     tester,
   ) async {
-    final email = 'buyer${DateTime.now().millisecondsSinceEpoch}@bidcar.test';
+    final email = 'member${DateTime.now().millisecondsSinceEpoch}@bidcar.test';
 
     // 1. First launch: signed out, so the login screen shows.
     await tester.pumpWidget(BidCarApp(authCubit: freshSession()));
     await tester.pumpUntilFound(find.byType(LoginPage));
 
-    // 2. Create a buyer account.
+    // 2. Create an account (everyone is a member who can buy and sell).
     await tester.tap(find.text("Don't have an account? Sign up"));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('signup-name')), 'Test Buyer');
+    await tester.enterText(find.byKey(const Key('signup-name')), 'Test Member');
     await tester.enterText(find.byKey(const Key('signup-email')), email);
     await tester.enterText(
       find.byKey(const Key('signup-password')),
       'secret123',
     );
     await tester.tap(find.byKey(const Key('signup-submit')));
-    await tester.pumpUntilFound(find.text('No cars listed yet'));
+    await tester.pumpUntilFound(find.text('Find your next car'));
 
     // 3. "Restart": throw the app away and start again with a new session
     //    object. The stored Firebase session should log us straight in.
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(BidCarApp(authCubit: freshSession()));
-    await tester.pumpUntilFound(find.text('No cars listed yet'));
+    await tester.pumpUntilFound(find.text('Find your next car'));
     expect(find.byType(LoginPage), findsNothing);
 
     // 4. Log out from the account menu.

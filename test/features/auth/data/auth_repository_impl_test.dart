@@ -26,27 +26,23 @@ void main() {
   });
 
   group('signUp', () {
-    test(
-      'creates the account and a users/{uid} profile with the role',
-      () async {
-        final result = await repository.signUp(
-          name: 'Sara Ahmed',
-          email: 'sara@example.com',
-          password: 'secret123',
-          role: UserRole.seller,
-        );
+    test('creates the account and a users/{uid} profile as a member', () async {
+      final result = await repository.signUp(
+        name: 'Sara Ahmed',
+        email: 'sara@example.com',
+        password: 'secret123',
+      );
 
-        final user = result.getRight().toNullable()!;
-        expect(user.name, 'Sara Ahmed');
-        expect(user.role, UserRole.seller);
+      final user = result.getRight().toNullable()!;
+      expect(user.name, 'Sara Ahmed');
+      expect(user.role, UserRole.user);
 
-        final doc = await firestore.collection('users').doc(user.uid).get();
-        expect(doc.data()?['role'], 'seller');
-        expect(doc.data()?['email'], 'sara@example.com');
-        expect(doc.data()?['createdAt'], isNotNull);
-        expect(auth.currentUser?.displayName, 'Sara Ahmed');
-      },
-    );
+      final doc = await firestore.collection('users').doc(user.uid).get();
+      expect(doc.data()?['role'], 'user');
+      expect(doc.data()?['email'], 'sara@example.com');
+      expect(doc.data()?['createdAt'], isNotNull);
+      expect(auth.currentUser?.displayName, 'Sara Ahmed');
+    });
 
     test('maps email-already-in-use to a clear message', () async {
       whenCalling(Invocation.method(#createUserWithEmailAndPassword, null))
@@ -57,7 +53,6 @@ void main() {
         name: 'Sara',
         email: 'sara@example.com',
         password: 'secret123',
-        role: UserRole.seller,
       );
 
       expect(
@@ -94,6 +89,22 @@ void main() {
           ),
         ),
       );
+    });
+
+    test('treats an old seller account as a member', () async {
+      await firestore.collection('users').doc('old').set({
+        'name': 'Sara',
+        'email': 'sara@example.com',
+        'role': 'seller',
+      });
+      auth.mockUser = MockUser(uid: 'old', email: 'sara@example.com');
+
+      final result = await repository.signIn(
+        email: 'sara@example.com',
+        password: 'secret123',
+      );
+
+      expect(result.getRight().toNullable()?.role, UserRole.user);
     });
 
     test('gives one message for wrong password and unknown email', () async {
@@ -133,7 +144,7 @@ void main() {
       final expectation = expectLater(
         states,
         emitsThrough(
-          isA<AppUser>().having((u) => u.role, 'role', UserRole.buyer),
+          isA<AppUser>().having((u) => u.role, 'role', UserRole.user),
         ),
       );
 
@@ -141,7 +152,6 @@ void main() {
         name: 'Ali Khan',
         email: 'ali@example.com',
         password: 'secret123',
-        role: UserRole.buyer,
       );
       // Sign in again so the stream reports the user with the profile
       // already written.
@@ -155,7 +165,6 @@ void main() {
         name: 'Ali Khan',
         email: 'ali@example.com',
         password: 'secret123',
-        role: UserRole.buyer,
       );
 
       expect(await repository.signOut(), const Right<Failure, Unit>(unit));

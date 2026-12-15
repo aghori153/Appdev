@@ -4,8 +4,17 @@ abstract final class AppRoutes {
   static const login = '/login';
   static const signUp = '/signup';
 
-  /// Home: the listings, requests or inspection queue, depending on role.
+  /// Home: search and selling for members, the queue for inspectors.
   static const home = '/';
+
+  /// Search results. Takes the search text as `?q=`.
+  static const listings = '/listings';
+
+  /// The member's own cars ("Post a listing").
+  static const sell = '/sell';
+
+  /// The 360° viewer with the bundled demo car.
+  static const spinPreview = '/spin-preview';
 
   /// Routes a signed-out user may see.
   static const public = {login, signUp};

@@ -7,18 +7,18 @@ class MockAuthRepository extends Mock implements AuthRepository {}
 
 /// Sample users for tests.
 abstract final class TestUsers {
-  static const buyer = AppUser(
-    uid: 'buyer-1',
+  static const member = AppUser(
+    uid: 'member-1',
     email: 'ali@example.com',
     name: 'Ali Khan',
-    role: UserRole.buyer,
+    role: UserRole.user,
   );
 
-  static const seller = AppUser(
-    uid: 'seller-1',
+  static const otherMember = AppUser(
+    uid: 'member-2',
     email: 'sara@example.com',
     name: 'Sara Ahmed',
-    role: UserRole.seller,
+    role: UserRole.user,
   );
 
   static const inspector = AppUser(

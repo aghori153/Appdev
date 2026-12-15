@@ -6,7 +6,6 @@ import '../../../../app/router/app_routes.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/error_banner.dart';
 import '../../domain/auth_validators.dart';
-import '../../domain/entities/user_role.dart';
 import '../../domain/usecases/sign_up.dart';
 import '../cubit/auth_cubit.dart';
 import '../widgets/auth_scaffold.dart';
@@ -23,7 +22,6 @@ class _SignUpPageState extends State<SignUpPage> {
   final _name = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
-  UserRole _role = UserRole.buyer;
   bool _obscure = true;
 
   @override
@@ -42,17 +40,15 @@ class _SignUpPageState extends State<SignUpPage> {
         name: _name.text,
         email: _email.text,
         password: _password.text,
-        role: _role,
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return AuthScaffold(
       title: 'Create your account',
-      subtitle: 'Buy with confidence or sell without the lowball calls.',
+      subtitle: 'One account to buy inspected cars and sell your own.',
       child: BlocBuilder<AuthCubit, AuthState>(
         builder: (context, state) {
           final loading = state is AuthLoading;
@@ -61,30 +57,6 @@ class _SignUpPageState extends State<SignUpPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('I want to', style: theme.textTheme.titleSmall),
-                AppSpacing.gapSm,
-                SegmentedButton<UserRole>(
-                  key: const Key('signup-role'),
-                  segments: [
-                    for (final role in UserRole.selfService)
-                      ButtonSegment(
-                        value: role,
-                        label: Text(role == UserRole.buyer ? 'Buy' : 'Sell'),
-                        icon: Icon(
-                          role == UserRole.buyer
-                              ? Icons.search_rounded
-                              : Icons.sell_outlined,
-                        ),
-                      ),
-                  ],
-                  selected: {_role},
-                  onSelectionChanged: loading
-                      ? null
-                      : (selection) => setState(() => _role = selection.first),
-                ),
-                AppSpacing.gapXs,
-                Text(_role.description, style: theme.textTheme.bodySmall),
-                AppSpacing.gapXl,
                 TextFormField(
                   key: const Key('signup-name'),
                   controller: _name,
