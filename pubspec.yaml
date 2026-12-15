@@ -57,6 +57,9 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
+  assets:
+    - assets/demo_spin/
+
   fonts:
     - family: Inter
       fonts:
