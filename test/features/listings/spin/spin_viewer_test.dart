@@ -204,7 +204,9 @@ void main() {
     expect(find.textContaining('Loading 360° view'), findsOneWidget);
     expect(find.text('Drag to rotate'), findsNothing);
 
-    await tester.drag(surface, const Offset(-100, 0));
+    // The loading overlay sits on top of the photo, so the drag lands on
+    // it rather than the spin surface: that is exactly what's being tested.
+    await tester.drag(surface, const Offset(-100, 0), warnIfMissed: false);
     await tester.pump(const Duration(milliseconds: 400));
     expect(counter(tester), '1 / 36');
   });

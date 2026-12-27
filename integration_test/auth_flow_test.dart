@@ -7,6 +7,7 @@ import 'package:bidcar/core/di/injection.dart';
 import 'package:bidcar/core/firebase/firebase_setup.dart';
 import 'package:bidcar/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:bidcar/features/auth/presentation/pages/login_page.dart';
+import 'package:bidcar/features/listings/presentation/cubit/favourites_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -31,7 +32,12 @@ void main() {
     final email = 'member${DateTime.now().millisecondsSinceEpoch}@bidcar.test';
 
     // 1. First launch: signed out, so the login screen shows.
-    await tester.pumpWidget(BidCarApp(authCubit: freshSession()));
+    await tester.pumpWidget(
+      BidCarApp(
+        authCubit: freshSession(),
+        favouritesCubit: sl<FavouritesCubit>(),
+      ),
+    );
     await tester.pumpUntilFound(find.byType(LoginPage));
 
     // 2. Create an account (everyone is a member who can buy and sell).
@@ -49,7 +55,12 @@ void main() {
     // 3. "Restart": throw the app away and start again with a new session
     //    object. The stored Firebase session should log us straight in.
     await tester.pumpWidget(const SizedBox());
-    await tester.pumpWidget(BidCarApp(authCubit: freshSession()));
+    await tester.pumpWidget(
+      BidCarApp(
+        authCubit: freshSession(),
+        favouritesCubit: sl<FavouritesCubit>(),
+      ),
+    );
     await tester.pumpUntilFound(find.text('Find your next car'));
     expect(find.byType(LoginPage), findsNothing);
 

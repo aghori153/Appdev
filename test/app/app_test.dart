@@ -1,11 +1,15 @@
 import 'package:bidcar/app/app.dart';
 import 'package:bidcar/app/home/home_page.dart';
 import 'package:bidcar/app/router/app_router.dart';
+import 'package:bidcar/core/di/injection.dart';
 import 'package:bidcar/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:bidcar/features/auth/presentation/pages/login_page.dart';
 import 'package:bidcar/features/auth/presentation/pages/splash_page.dart';
+import 'package:bidcar/features/listings/domain/usecases/listing_usecases.dart';
+import 'package:bidcar/features/listings/presentation/bloc/listings_bloc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fpdart/fpdart.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../helpers/mock_cubits.dart';
@@ -25,6 +29,7 @@ Future<MockAuthCubit> pumpApp(
   await tester.pumpWidget(
     BidCarApp(
       authCubit: cubit,
+      favouritesCubit: mockFavouritesCubit(),
       router: buildRouter(cubit, initialLocation: at),
     ),
   );
@@ -32,6 +37,18 @@ Future<MockAuthCubit> pumpApp(
 }
 
 void main() {
+  // The search screen takes its Bloc from get_it: give it one backed by a
+  // mocked repository with no listings.
+  setUp(() {
+    final repository = MockListingsRepository();
+    when(repository.watchLiveListings)
+        .thenAnswer((_) => Stream.value(const Right([])));
+    sl.registerFactory(
+      () => ListingsBloc(watchLiveListings: WatchLiveListings(repository)),
+    );
+  });
+  tearDown(sl.reset);
+
   testWidgets('shows the splash screen while the session is checked', (
     tester,
   ) async {
@@ -86,7 +103,9 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pumpAndSettle();
 
-      expect(find.text('Results for "Civic"'), findsOneWidget);
+      // The results screen opens with the text already in its search box.
+      expect(find.widgetWithText(TextField, 'Civic'), findsOneWidget);
+      expect(find.byKey(const Key('listings-search')), findsOneWidget);
     });
 
     testWidgets('a quick pick searches for it', (tester) async {
@@ -96,7 +115,7 @@ void main() {
       await tester.tap(find.text('Suzuki Alto'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Results for "Suzuki Alto"'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'Suzuki Alto'), findsOneWidget);
     });
 
     testWidgets('Post a listing opens My listings, and Back returns home', (
