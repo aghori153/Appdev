@@ -1,8 +1,11 @@
-"""Renders the BidCar demo 360 spin: a flat-shaded low-poly car on a studio
-background, 36 frames 10 degrees apart, plus close-up photos of three marked
-damage points and their exact (frame, x, y) positions for the hotspots.
+"""Renders the BidCar demo exterior 360 spins: a flat-shaded low-poly car on
+a studio background, 36 frames 10 degrees apart, in several paint colours,
+plus close-ups of the damage points and their exact (frame, x, y) positions
+for the hotspots (written to hotspots.json).
 
-Usage: python3 tool/render_demo_spin.py OUT_DIR  (then convert PNG to JPG into assets/demo_spin)
+Usage: python3 tool/render_demo_spin.py OUT_DIR
+Output: OUT_DIR/<colour>/frame_NN.png, OUT_DIR/<colour>/closeup_<id>.png
+(convert to JPG into assets/demo/exterior/).
 """
 import json
 import math
@@ -22,7 +25,14 @@ TARGET_Z = 0.7
 LIGHT = np.array([-0.35, -0.55, 0.75])
 LIGHT /= np.linalg.norm(LIGHT)
 
-RED = np.array([0.70, 0.11, 0.14])
+PAINTS = {
+    'red': np.array([0.70, 0.11, 0.14]),
+    'white': np.array([0.90, 0.90, 0.88]),
+    'blue': np.array([0.12, 0.26, 0.58]),
+    'silver': np.array([0.62, 0.64, 0.67]),
+    'black': np.array([0.11, 0.11, 0.12]),
+}
+RED = PAINTS['red']
 GLASS = np.array([0.10, 0.14, 0.20])
 TYRE = np.array([0.09, 0.09, 0.10])
 RIM = np.array([0.72, 0.74, 0.78])
@@ -98,6 +108,13 @@ def build_car():
 
 
 CAR = build_car()
+
+
+def repaint(colour):
+    """Swaps the body paint for one of PAINTS."""
+    global CAR, RED
+    RED = PAINTS[colour]
+    CAR = build_car()
 
 
 def camera(deg):
@@ -202,19 +219,22 @@ def facing(point_normal, deg):
 
 DAMAGE = [
     dict(id='rear-bumper', point=[-2.27, -0.55, 0.52], normal=[-1, -0.25, 0],
-         title='Scratches on rear bumper', severity='minor',
+         title='Scratches on rear bumper', severity='minor', kind='scratch',
          note='Surface scratches about 12 cm long on the right of the rear '
-              'bumper. Clear coat only; polishes out.', kind='scratch'),
+              'bumper. Clear coat only; polishes out.'),
     dict(id='front-door', point=[0.45, 0.885, 0.66], normal=[0, 1, 0],
-         title='Dent in front-left door', severity='moderate',
+         title='Dent in front-left door', severity='moderate', kind='dent',
          note='Shallow dent about 4 cm across below the handle. Paint intact; '
-              'suitable for paintless dent repair.', kind='dent'),
+              'suitable for paintless dent repair.'),
     dict(id='headlight', point=[2.255, -0.60, 0.72], normal=[1, -0.35, 0],
-         title='Cracked right headlight', severity='major',
+         title='Cracked right headlight', severity='major', kind='crack',
          note='Crack across the right headlight lens with some moisture '
-              'inside. Lens replacement recommended.', kind='crack'),
+              'inside. Lens replacement recommended.'),
+    dict(id='rear-door', point=[-0.75, -0.885, 0.58], normal=[0, -1, 0],
+         title='Scratch on rear-right door', severity='minor', kind='scratch',
+         note='Light key scratch about 20 cm long. Through the clear coat in '
+              'one spot; touch-up recommended.'),
 ]
-
 
 def best_frame(normal):
     scores = [(facing(np.array(normal, float), START_DEG + k * 10), k)
@@ -266,40 +286,54 @@ def draw_damage_mark(ctx, kind, x, y, s):
             ctx.stroke()
 
 
+def render_frame(path, deg):
+    surf = cairo.ImageSurface(cairo.FORMAT_RGB24, W, H)
+    ctx = cairo.Context(surf)
+    ctx.set_antialias(cairo.ANTIALIAS_BEST)
+    draw_background(ctx, W, H)
+    render(ctx, deg)
+    surf.write_to_png(str(path))
+
+
+def render_closeup(path, d, deg, x, y):
+    """The same view 3x larger, centred on the damage, with its marks."""
+    zoom = 3.0
+    surf = cairo.ImageSurface(cairo.FORMAT_RGB24, 800, 600)
+    ctx = cairo.Context(surf)
+    ctx.set_antialias(cairo.ANTIALIAS_BEST)
+    draw_background(ctx, 800, 600)
+    cx = 400 - (x - W / 2) * zoom
+    cy = 300 - (y - H * 0.55) * zoom
+    render(ctx, deg, scale=zoom, cx=cx, cy=cy)
+    draw_damage_mark(ctx, d['kind'], 400, 300, zoom)
+    surf.write_to_png(str(path))
+
+
 def main(out):
     out = Path(out)
-    out.mkdir(parents=True, exist_ok=True)
-    for k in range(FRAMES):
-        surf = cairo.ImageSurface(cairo.FORMAT_RGB24, W, H)
-        ctx = cairo.Context(surf)
-        ctx.set_antialias(cairo.ANTIALIAS_BEST)
-        draw_background(ctx, W, H)
-        render(ctx, START_DEG + k * 10)
-        surf.write_to_png(str(out / f'frame_{k:02d}.png'))
-
-    hotspots = []
+    hotspots = {}
     for d in DAMAGE:
         k = best_frame(d['normal'])
         deg = START_DEG + k * 10
         x, y = project(to_camera(np.array(d['point']), camera(deg)))
-        hotspots.append(dict(id=d['id'], frame=k, x=round(x / W, 4),
-                             y=round(y / H, 4), title=d['title'],
-                             note=d['note'], severity=d['severity'],
-                             closeUpUrl=f'assets/demo_spin/closeup_{d["id"]}.jpg'))
-        # Close-up: render the same view 3x larger, centred on the damage.
-        zoom = 3.0
-        surf = cairo.ImageSurface(cairo.FORMAT_RGB24, 800, 600)
-        ctx = cairo.Context(surf)
-        ctx.set_antialias(cairo.ANTIALIAS_BEST)
-        draw_background(ctx, 800, 600)
-        cx = 400 - (x - W / 2) * zoom
-        cy = 300 - (y - H * 0.55) * zoom
-        render(ctx, deg, scale=zoom, cx=cx, cy=cy)
-        draw_damage_mark(ctx, d['kind'], 400, 300, zoom)
-        surf.write_to_png(str(out / f'closeup_{d["id"]}.png'))
-
-    (out / 'hotspots.json').write_text(json.dumps(hotspots, indent=2))
-    print(json.dumps(hotspots, indent=2))
+        hotspots[d['id']] = dict(
+            id=d['id'], frame=k, x=round(x / W, 4), y=round(y / H, 4),
+            title=d['title'], note=d['note'], severity=d['severity'],
+            px=x, py=y, deg=deg)
+    for colour in PAINTS:
+        repaint(colour)
+        folder = out / colour
+        folder.mkdir(parents=True, exist_ok=True)
+        for k in range(FRAMES):
+            render_frame(folder / f'frame_{k:02d}.png', START_DEG + k * 10)
+        for d in DAMAGE:
+            h = hotspots[d['id']]
+            render_closeup(folder / f'closeup_{d["id"]}.png', d, h['deg'],
+                           h['px'], h['py'])
+    clean = {k: {f: v[f] for f in ('id', 'frame', 'x', 'y', 'title', 'note',
+                                    'severity')} for k, v in hotspots.items()}
+    (out / 'hotspots.json').write_text(json.dumps(clean, indent=2))
+    print(json.dumps(clean, indent=2))
 
 
 if __name__ == '__main__':

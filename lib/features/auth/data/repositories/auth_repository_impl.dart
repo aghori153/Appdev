@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:fpdart/fpdart.dart';
 
 import '../../../../core/error/failures.dart';
+import '../../../../core/error/firestore_errors.dart' as firestore;
 import '../../domain/entities/app_user.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../datasources/auth_remote_data_source.dart';
@@ -102,12 +103,6 @@ class AuthRepositoryImpl implements AuthRepository {
     };
   }
 
-  static Failure mapFirestoreError(String code) {
-    return switch (code) {
-      'permission-denied' => const PermissionFailure(),
-      'unavailable' || 'deadline-exceeded' => const NetworkFailure(),
-      'not-found' => const NotFoundFailure(),
-      _ => const ServerFailure(),
-    };
-  }
+  static Failure mapFirestoreError(String code) =>
+      firestore.mapFirestoreError(code);
 }

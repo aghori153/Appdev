@@ -9,7 +9,7 @@ abstract final class DemoSpin {
 
   static final frames = [
     for (var i = 0; i < frameCount; i++)
-      'assets/demo_spin/frame_${i.toString().padLeft(2, '0')}.jpg',
+      'assets/demo/exterior/red/frame_${i.toString().padLeft(2, '0')}.jpg',
   ];
 
   static const hotspots = [
@@ -21,7 +21,7 @@ abstract final class DemoSpin {
       title: 'Scratches on rear bumper',
       note: 'Surface scratches about 12 cm long on the right of the rear bumper. Clear coat only; polishes out.',
       severity: DamageSeverity.minor,
-      closeUpUrl: 'assets/demo_spin/closeup_rear-bumper.jpg',
+      closeUpUrl: 'assets/demo/exterior/red/closeup_rear-bumper.jpg',
     ),
     DamageHotspot(
       id: 'front-door',
@@ -31,7 +31,7 @@ abstract final class DemoSpin {
       title: 'Dent in front-left door',
       note: 'Shallow dent about 4 cm across below the handle. Paint intact; suitable for paintless dent repair.',
       severity: DamageSeverity.moderate,
-      closeUpUrl: 'assets/demo_spin/closeup_front-door.jpg',
+      closeUpUrl: 'assets/demo/exterior/red/closeup_front-door.jpg',
     ),
     DamageHotspot(
       id: 'headlight',
@@ -41,7 +41,7 @@ abstract final class DemoSpin {
       title: 'Cracked right headlight',
       note: 'Crack across the right headlight lens with some moisture inside. Lens replacement recommended.',
       severity: DamageSeverity.major,
-      closeUpUrl: 'assets/demo_spin/closeup_headlight.jpg',
+      closeUpUrl: 'assets/demo/exterior/red/closeup_headlight.jpg',
     ),
   ];
 }

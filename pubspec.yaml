@@ -11,6 +11,7 @@ dependencies:
     sdk: flutter
 
   # State
+  bloc_concurrency: ^0.3.1
   flutter_bloc: ^9.1.2
   bloc: ^9.2.2
   equatable: ^2.0.7
@@ -58,7 +59,12 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/demo_spin/
+    - assets/demo/interior/
+    - assets/demo/exterior/red/
+    - assets/demo/exterior/white/
+    - assets/demo/exterior/blue/
+    - assets/demo/exterior/silver/
+    - assets/demo/exterior/black/
 
   fonts:
     - family: Inter
