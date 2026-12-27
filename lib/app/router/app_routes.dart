@@ -10,6 +10,9 @@ abstract final class AppRoutes {
   /// Search results. Takes the search text as `?q=`.
   static const listings = '/listings';
 
+  /// One car, e.g. `/listings/demo-civic-2019`.
+  static String listing(String id) => '$listings/$id';
+
   /// The member's own cars ("Post a listing").
   static const sell = '/sell';
 

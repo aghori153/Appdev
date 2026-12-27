@@ -1,0 +1,431 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../../core/di/injection.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/app_typography.dart';
+import '../../../../core/utils/formatters.dart';
+import '../../../../core/widgets/empty_view.dart';
+import '../../../../core/widgets/error_view.dart';
+import '../../../../core/widgets/loading_view.dart';
+import '../../domain/entities/damage_hotspot.dart';
+import '../../domain/entities/listing.dart';
+import '../cubit/listing_detail_cubit.dart';
+import '../spin/damage_sheet.dart';
+import '../spin/severity_colors.dart';
+import '../spin/spin_image.dart';
+import '../widgets/favourite_button.dart';
+import '../widgets/spin_stage.dart';
+import 'photo_gallery_page.dart';
+
+/// One car: a 360° tab (exterior and interior spins, price, facts and the
+/// inspection report) and a Photos tab (labelled exterior and interior
+/// shots). Follows the listing live, so a new top offer appears at once.
+class ListingDetailPage extends StatelessWidget {
+  const ListingDetailPage({
+    super.key,
+    required this.listingId,
+    this.cubit,
+    this.preloadSpin = true,
+  });
+
+  final String listingId;
+
+  /// Lets tests supply the Cubit and skip photo preloading.
+  final ListingDetailCubit? cubit;
+  final bool preloadSpin;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => (cubit ?? sl<ListingDetailCubit>())..watch(listingId),
+      child: BlocBuilder<ListingDetailCubit, ListingDetailState>(
+        builder: (context, state) => switch (state) {
+          ListingDetailLoading() => Scaffold(
+            appBar: AppBar(),
+            body: const LoadingView(),
+          ),
+          ListingDetailNotFound() => Scaffold(
+            appBar: AppBar(),
+            body: const EmptyView(
+              icon: Icons.car_crash_outlined,
+              title: 'This car is no longer listed',
+              message: 'It may have been sold or withdrawn.',
+            ),
+          ),
+          ListingDetailFailure(:final message) => Scaffold(
+            appBar: AppBar(),
+            body: ErrorView(
+              message: message,
+              onRetry: () =>
+                  context.read<ListingDetailCubit>().watch(listingId),
+            ),
+          ),
+          ListingDetailLoaded(:final listing) => _DetailView(
+            listing: listing,
+            preloadSpin: preloadSpin,
+          ),
+        },
+      ),
+    );
+  }
+}
+
+class _DetailView extends StatelessWidget {
+  const _DetailView({required this.listing, required this.preloadSpin});
+
+  final Listing listing;
+  final bool preloadSpin;
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(listing.title),
+          actions: [FavouriteButton(listingId: listing.id)],
+          bottom: const TabBar(
+            tabs: [
+              Tab(key: Key('tab-360'), text: '360°'),
+              Tab(key: Key('tab-photos'), text: 'Photos'),
+            ],
+          ),
+        ),
+        // Swiping between tabs is off: a sideways drag must turn the car,
+        // not switch tabs. Tap the tab bar to switch instead.
+        body: TabBarView(
+          physics: const NeverScrollableScrollPhysics(),
+          children: [
+            _OverviewTab(listing: listing, preloadSpin: preloadSpin),
+            _PhotosTab(listing: listing),
+          ],
+        ),
+        bottomNavigationBar: _OfferBar(listing: listing),
+      ),
+    );
+  }
+}
+
+class _OverviewTab extends StatelessWidget {
+  const _OverviewTab({required this.listing, required this.preloadSpin});
+
+  final Listing listing;
+  final bool preloadSpin;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final l = listing;
+    return ListView(
+      key: const Key('overview-tab'),
+      padding: AppSpacing.screen,
+      children: [
+        SpinStage(listing: l, preload: preloadSpin),
+        AppSpacing.gapXl,
+        Text(l.title, style: theme.textTheme.headlineSmall),
+        AppSpacing.gapXs,
+        Text(
+          'Asking ${Formatters.pkr(l.askingPrice)}',
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        AppSpacing.gapLg,
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          children: [
+            _Fact(icon: Icons.calendar_today_rounded, text: '${l.year}'),
+            _Fact(icon: Icons.speed_rounded, text: Formatters.km(l.mileageKm)),
+            _Fact(icon: Icons.place_outlined, text: l.city),
+            _Fact(icon: Icons.settings_rounded, text: l.transmission),
+            _Fact(icon: Icons.local_gas_station_outlined, text: l.fuel),
+          ],
+        ),
+        AppSpacing.gapXl,
+        _InspectionReport(listing: l),
+      ],
+    );
+  }
+}
+
+class _Fact extends StatelessWidget {
+  const _Fact({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: theme.colorScheme.onSurfaceVariant),
+          AppSpacing.gapSm,
+          Text(text, style: theme.textTheme.labelLarge),
+        ],
+      ),
+    );
+  }
+}
+
+class _InspectionReport extends StatelessWidget {
+  const _InspectionReport({required this.listing});
+
+  final Listing listing;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
+    final findings = listing.hotspots;
+
+    return Column(
+      key: const Key('inspection-report'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Icon(Icons.verified_rounded, color: theme.colorScheme.primary),
+            AppSpacing.gapSm,
+            Text('Inspection report', style: theme.textTheme.titleMedium),
+          ],
+        ),
+        AppSpacing.gapXs,
+        Text(
+          'Checked and photographed by a BidCar inspector. Tap a finding to '
+          'see it close up.',
+          style: theme.textTheme.bodySmall,
+        ),
+        AppSpacing.gapMd,
+        if (findings.isEmpty)
+          Card(
+            child: ListTile(
+              leading: Icon(Icons.check_circle_rounded, color: palette.success),
+              title: const Text('No damage found'),
+              subtitle: const Text('Body, glass and cabin all in good order.'),
+            ),
+          )
+        else
+          for (final h in findings)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+              child: Card(
+                child: ListTile(
+                  key: Key('finding-${h.id}'),
+                  leading: CircleAvatar(
+                    radius: 7,
+                    backgroundColor: severityColor(context, h.severity),
+                  ),
+                  title: Text(h.title),
+                  subtitle: Text(
+                    '${h.severity.label} · '
+                    '${h.view == SpinView.interior ? 'Interior' : 'Exterior'}',
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => showDamageSheet(
+                    context,
+                    h,
+                    closeUp: h.closeUpUrl == null
+                        ? null
+                        : spinImage(h.closeUpUrl!),
+                  ),
+                ),
+              ),
+            ),
+      ],
+    );
+  }
+}
+
+class _PhotosTab extends StatelessWidget {
+  const _PhotosTab({required this.listing});
+
+  final Listing listing;
+
+  @override
+  Widget build(BuildContext context) {
+    final exterior = [
+      ...listing.keyExteriorPhotos,
+      ...listing.damageCloseUps(PhotoSection.exterior),
+    ];
+    final interior = [
+      ...listing.interiorPhotos,
+      ...listing.damageCloseUps(PhotoSection.interior),
+    ];
+    // One list for the gallery, so swiping runs from exterior into interior.
+    final all = [...exterior, ...interior];
+
+    return CustomScrollView(
+      key: const Key('photos-tab'),
+      slivers: [
+        for (final (title, photos, offset) in [
+          ('Exterior', exterior, 0),
+          ('Interior', interior, exterior.length),
+        ])
+          if (photos.isNotEmpty) ...[
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.xl,
+                AppSpacing.lg,
+                AppSpacing.md,
+              ),
+              sliver: SliverToBoxAdapter(
+                child: Text(
+                  '$title · ${photos.length}',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              sliver: SliverGrid.builder(
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  mainAxisSpacing: AppSpacing.md,
+                  crossAxisSpacing: AppSpacing.md,
+                  childAspectRatio: 1.15,
+                ),
+                itemCount: photos.length,
+                itemBuilder: (context, i) => _PhotoTile(
+                  photo: photos[i],
+                  onTap: () => openPhotoGallery(context, all, offset + i),
+                ),
+              ),
+            ),
+          ],
+        const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xl)),
+      ],
+    );
+  }
+}
+
+class _PhotoTile extends StatelessWidget {
+  const _PhotoTile({required this.photo, required this.onTap});
+
+  final ListingPhoto photo;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return InkWell(
+      key: Key('photo-${photo.label}'),
+      onTap: onTap,
+      borderRadius: AppRadius.card,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              child: Hero(
+                tag: photoHeroTag(photo),
+                child: Image(
+                  image: spinImage(photo.url),
+                  fit: BoxFit.cover,
+                  width: double.infinity,
+                  errorBuilder: (_, _, _) => ColoredBox(
+                    color: theme.colorScheme.surfaceContainerHighest,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          AppSpacing.gapXs,
+          Text(
+            photo.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelMedium,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Price and the live top offer, pinned to the bottom. Offers arrive with
+/// the offers feature; the button is disabled until then.
+class _OfferBar extends StatelessWidget {
+  const _OfferBar({required this.listing});
+
+  final Listing listing;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
+    final bid = listing.highestBid;
+
+    return SafeArea(
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.md,
+          AppSpacing.lg,
+          AppSpacing.md,
+        ),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerLowest,
+          border: Border(
+            top: BorderSide(color: theme.colorScheme.outlineVariant),
+          ),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    bid == null ? 'Asking price' : 'Top offer',
+                    style: theme.textTheme.labelSmall,
+                  ),
+                  Text(
+                    Formatters.pkrShort(bid ?? listing.askingPrice),
+                    key: const Key('detail-price'),
+                    style: AppTypography.price.copyWith(
+                      color: bid == null
+                          ? theme.colorScheme.onSurface
+                          : palette.bid,
+                    ),
+                  ),
+                  if (bid != null)
+                    Text(
+                      '${listing.offerCount} '
+                      '${listing.offerCount == 1 ? 'offer' : 'offers'} so far',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(
+              width: 160,
+              child: FilledButton(
+                key: Key('make-offer'),
+                onPressed: null,
+                child: Text('Make an offer'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
