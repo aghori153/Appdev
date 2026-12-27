@@ -14,7 +14,17 @@ enum DamageSeverity {
       .firstWhere((s) => s.name == value, orElse: () => DamageSeverity.minor);
 }
 
-/// A damage point the inspector marked on one photo of the 360° spin.
+/// Which 360° spin a damage point sits on: walking around the car, or
+/// looking around the cabin from the driver's seat.
+enum SpinView {
+  exterior,
+  interior;
+
+  static SpinView fromName(String? value) =>
+      value == interior.name ? interior : exterior;
+}
+
+/// A damage point the inspector marked on one photo of a 360° spin.
 class DamageHotspot extends Equatable {
   const DamageHotspot({
     required this.id,
@@ -24,12 +34,16 @@ class DamageHotspot extends Equatable {
     required this.title,
     required this.note,
     required this.severity,
+    this.view = SpinView.exterior,
     this.closeUpUrl,
   }) : assert(x >= 0 && x <= 1 && y >= 0 && y <= 1, 'x and y are 0..1');
 
   final String id;
 
-  /// Index of the spin photo the damage was marked on.
+  /// The spin the damage was marked on.
+  final SpinView view;
+
+  /// Index of the photo in that spin the damage was marked on.
   final int frame;
 
   /// Position on that photo, as a fraction of its width and height (0..1),
@@ -47,6 +61,7 @@ class DamageHotspot extends Equatable {
   @override
   List<Object?> get props => [
     id,
+    view,
     frame,
     x,
     y,
