@@ -7,6 +7,7 @@ import '../../../../core/utils/formatters.dart';
 import '../../domain/entities/listing.dart';
 import '../spin/spin_image.dart';
 import 'favourite_button.dart';
+import 'window_countdown.dart';
 
 /// One car in the search results: cover photo, title, key facts, price and
 /// the live top offer.
@@ -56,6 +57,14 @@ class ListingCard extends StatelessWidget {
                     top: AppSpacing.xs,
                     child: FavouriteButton(listingId: l.id, onImage: true),
                   ),
+                  Positioned(
+                    left: AppSpacing.sm,
+                    bottom: AppSpacing.sm,
+                    child: WindowCountdown(
+                      endsAt: l.windowEndsAt,
+                      onImage: true,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -81,8 +90,9 @@ class ListingCard extends StatelessWidget {
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           alignment: Alignment.centerLeft,
-                          child: Text(
-                            Formatters.pkrShort(l.askingPrice),
+                          child: AskingPrice(
+                            askingPrice: l.askingPrice,
+                            previousAskingPrice: l.previousAskingPrice,
                             style: AppTypography.price.copyWith(
                               color: theme.colorScheme.onSurface,
                             ),

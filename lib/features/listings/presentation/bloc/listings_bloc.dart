@@ -3,6 +3,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/bloc/debounce.dart';
+import '../../../../core/utils/clock.dart';
 import '../../domain/entities/listing.dart';
 import '../../domain/listing_filter.dart';
 import '../../domain/usecases/listing_usecases.dart';
@@ -14,7 +15,7 @@ part 'listings_state.dart';
 /// filter whenever the listings, the search text, the filters, the sort or
 /// the saved listings change.
 class ListingsBloc extends Bloc<ListingsEvent, ListingsState> {
-  ListingsBloc({required this._watchLiveListings})
+  ListingsBloc({required this._watchLiveListings, this._clock = const Clock()})
     : super(const ListingsState()) {
     // restartable: a retry cancels the old subscription before starting a
     // new one, so there are never two streams feeding the same screen.
@@ -85,12 +86,17 @@ class ListingsBloc extends Bloc<ListingsEvent, ListingsState> {
     );
   }
 
-  static ListingsState _recompute(ListingsState s) {
+  final Clock _clock;
+
+  /// Only cars still taking offers are shown: a window that has closed
+  /// drops out the next time the results are worked out.
+  ListingsState _recompute(ListingsState s) {
     return s.copyWith(
       visible: ListingSearch.apply(
         s.all,
         s.filter,
         favouriteIds: s.favouriteIds,
+        now: _clock.now(),
       ),
     );
   }
