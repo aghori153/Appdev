@@ -8,7 +8,11 @@ enum OfferStatus {
   accepted,
 
   /// The seller took another offer.
-  declined;
+  declined,
+
+  /// Taken back: the buyer won another car in their group, or chose to wait
+  /// for one they wanted more.
+  withdrawn;
 
   static OfferStatus fromName(String? value) => OfferStatus.values.firstWhere(
     (s) => s.name == value,
@@ -27,6 +31,7 @@ class Offer extends Equatable {
     required this.createdAt,
     this.status = OfferStatus.pending,
     this.window = 1,
+    this.bidId,
   });
 
   final String id;
@@ -42,6 +47,10 @@ class Offer extends Equatable {
   /// The bidding window it was made in. Offers from an earlier window
   /// expired when the seller renewed.
   final int window;
+
+  /// The buyer's single or group bid this offer belongs to. Null for offers
+  /// made before deposits existed (the demo offers).
+  final String? bidId;
 
   /// "Ali K." from "Ali Khan": enough for other buyers to tell bidders
   /// apart without showing everyone's full name.
@@ -62,5 +71,6 @@ class Offer extends Equatable {
     status,
     createdAt,
     window,
+    bidId,
   ];
 }

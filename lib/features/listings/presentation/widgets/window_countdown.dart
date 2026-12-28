@@ -79,14 +79,19 @@ class _WindowCountdownState extends State<WindowCountdown> {
               : colour,
         ),
         const SizedBox(width: AppSpacing.xs),
-        Text(
-          text,
-          key: const Key('window-countdown'),
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: widget.onImage && left > const Duration(days: 1)
-                ? Colors.white
-                : colour,
-            fontWeight: FontWeight.w600,
+        // Shrinks with an ellipsis in a narrow row rather than overflowing.
+        Flexible(
+          child: Text(
+            text,
+            key: const Key('window-countdown'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: widget.onImage && left > const Duration(days: 1)
+                  ? Colors.white
+                  : colour,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
       ],

@@ -58,6 +58,8 @@ class Listing extends Equatable {
     this.windowNumber = 1,
     this._windowEndsAt,
     this.previousAskingPrice,
+    this.reservedFor,
+    this.reservedUntil,
   });
 
   final String id;
@@ -112,6 +114,12 @@ class Listing extends Equatable {
   /// The asking price before the seller last lowered it, for the
   /// "Price lowered" badge. Null if it was never lowered.
   final int? previousAskingPrice;
+
+  /// Set when the seller accepted an offer from a buyer whose group has a
+  /// car they want more: the car is held for [reservedFor] until
+  /// [reservedUntil] while they choose. No answer by then means they take it.
+  final String? reservedFor;
+  final DateTime? reservedUntil;
 
   bool get priceLowered =>
       previousAskingPrice != null && previousAskingPrice! > askingPrice;
@@ -200,6 +208,8 @@ class Listing extends Equatable {
     windowNumber,
     windowEndsAt,
     previousAskingPrice,
+    reservedFor,
+    reservedUntil,
     publishedAt,
   ];
 }

@@ -10,6 +10,9 @@ import '../../../../core/utils/formatters.dart';
 import '../../../../core/utils/rupee_input_formatter.dart';
 import '../../../../core/widgets/error_banner.dart';
 import '../../../auth/domain/entities/app_user.dart';
+import '../../../bidding/domain/entities/bidding.dart';
+import '../../../bidding/presentation/cubit/bidding_cubits.dart';
+import '../../../bidding/presentation/widgets/bid_choice.dart';
 import '../../../listings/domain/entities/listing.dart';
 import '../../../listings/presentation/cubit/listing_detail_cubit.dart';
 import '../../domain/entities/offer.dart';
@@ -30,6 +33,9 @@ Future<Offer?> showOfferSheet(BuildContext context, {required AppUser buyer}) {
       providers: [
         BlocProvider.value(value: detail),
         BlocProvider(create: (_) => sl<PlaceOfferCubit>()),
+        // The buyer's wallet and bids: an offer needs a bid (single car or
+        // group) with its deposit held.
+        BlocProvider(create: (_) => sl<MyBidsCubit>()..start(buyer.uid)),
       ],
       child: OfferSheet(buyer: buyer),
     ),
@@ -97,6 +103,8 @@ class _OfferSheetState extends State<OfferSheet> {
         if (state is PlaceOfferFailure) setState(() => _reviewing = false);
       },
       builder: (context, state) {
+        final bidState = context.watch<MyBidsCubit>().state;
+        final bid = bidState.bidFor(listing.id);
         final value = _value;
         final problem = value == null
             ? null
@@ -115,7 +123,15 @@ class _OfferSheetState extends State<OfferSheet> {
           child: AnimatedSize(
             duration: const Duration(milliseconds: 200),
             alignment: Alignment.topCenter,
-            child: _reviewing
+            child: bidState.loading
+                ? const SizedBox(
+                    height: 160,
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                : bid == null
+                // First, how to bid: on this car alone or in a group.
+                ? BidChoice(listing: listing)
+                : _reviewing
                 ? _Review(
                     listing: listing,
                     amount: value!,
@@ -128,7 +144,7 @@ class _OfferSheetState extends State<OfferSheet> {
                       amount: value,
                     ),
                   )
-                : _entry(context, listing, state, problem),
+                : _entry(context, listing, state, problem, bid),
           ),
         );
       },
@@ -140,6 +156,7 @@ class _OfferSheetState extends State<OfferSheet> {
     Listing listing,
     PlaceOfferState state,
     String? problem,
+    Bid bid,
   ) {
     final theme = Theme.of(context);
     final top = listing.highestBid;
@@ -150,7 +167,26 @@ class _OfferSheetState extends State<OfferSheet> {
       children: [
         Text('Make an offer', style: theme.textTheme.titleLarge),
         Text(listing.title, style: theme.textTheme.bodyMedium),
-        AppSpacing.gapLg,
+        AppSpacing.gapSm,
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Chip(
+            key: const Key('offer-bid-chip'),
+            avatar: Icon(
+              bid.isGroup
+                  ? Icons.layers_outlined
+                  : Icons.directions_car_outlined,
+              size: 18,
+            ),
+            label: Text(
+              bid.isGroup
+                  ? 'In your group · priority ${bid.priorityOf(listing.id)}'
+                  : 'Single offer · deposit ${Formatters.pkrShort(bid.deposit)}',
+            ),
+            visualDensity: VisualDensity.compact,
+          ),
+        ),
+        AppSpacing.gapMd,
         if (state is PlaceOfferFailure) ...[
           ErrorBanner(message: state.message),
           AppSpacing.gapMd,

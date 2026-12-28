@@ -17,6 +17,10 @@ enum ListingPhase {
   /// Every free window is used up: the car must be inspected again.
   needsReinspection,
 
+  /// The seller accepted, and the buyer has 24 hours to choose between this
+  /// car and one higher in their group. No new offers meanwhile.
+  reserved,
+
   sold,
 
   /// Taken off BidCar (replaced by a re-inspection).
@@ -44,6 +48,11 @@ abstract final class BiddingWindow {
 
   static ListingPhase phaseOf(Listing l, DateTime now) {
     if (l.status == ListingStatus.sold) return ListingPhase.sold;
+    final until = l.reservedUntil;
+    if (until != null && l.status == ListingStatus.live) {
+      // A buyer who doesn't answer in time takes the car.
+      return now.isBefore(until) ? ListingPhase.reserved : ListingPhase.sold;
+    }
     if (l.status == ListingStatus.withdrawn) return ListingPhase.withdrawn;
     if (now.isBefore(l.windowEndsAt)) return ListingPhase.open;
     if (hasMeaningfulOffer(l) && now.isBefore(decideBy(l))) {

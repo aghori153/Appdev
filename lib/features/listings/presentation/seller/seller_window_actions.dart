@@ -312,6 +312,13 @@ class SellerWindowStatus extends StatelessWidget {
           key: const Key('request-reinspection'),
         ),
       ),
+      ListingPhase.reserved => (
+        Icons.hourglass_top_rounded,
+        'Offer accepted · buyer deciding',
+        'They have until ${Formatters.dateTime(l.reservedUntil!)} to confirm. '
+            "If they don't answer, the car is theirs.",
+        null,
+      ),
       ListingPhase.sold => (
         Icons.verified_rounded,
         'Sold',

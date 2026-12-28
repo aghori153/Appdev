@@ -10,7 +10,7 @@ import '../../domain/entities/listing.dart';
 /// make, model, year, mileageKm, city, askingPrice, transmission, fuel,
 /// sellerId, status ('live' | 'sold'), highestBid, offerCount, topBidderId,
 /// acceptedOfferId, publishedAt, windowNumber, windowEndsAt,
-/// previousAskingPrice,
+/// previousAskingPrice, reservedFor, reservedUntil,
 /// exteriorFrames: [url], interiorFrames: [url],
 /// interiorPhotos: [{url, label}],
 /// hotspots: [{id, view, frame, x, y, title, note, severity, closeUpUrl}]
@@ -40,6 +40,10 @@ abstract final class ListingModel {
           ? null
           : _date(map['windowEndsAt']),
       previousAskingPrice: (map['previousAskingPrice'] as num?)?.toInt(),
+      reservedFor: map['reservedFor'] as String?,
+      reservedUntil: map['reservedUntil'] == null
+          ? null
+          : _date(map['reservedUntil']),
       publishedAt: _date(map['publishedAt']),
       exteriorFrames: _strings(map['exteriorFrames']),
       interiorFrames: _strings(map['interiorFrames']),
@@ -73,6 +77,10 @@ abstract final class ListingModel {
     'windowNumber': l.windowNumber,
     'windowEndsAt': Timestamp.fromDate(l.windowEndsAt),
     'previousAskingPrice': l.previousAskingPrice,
+    'reservedFor': l.reservedFor,
+    'reservedUntil': l.reservedUntil == null
+        ? null
+        : Timestamp.fromDate(l.reservedUntil!),
     'publishedAt': Timestamp.fromDate(l.publishedAt),
     'exteriorFrames': l.exteriorFrames,
     'interiorFrames': l.interiorFrames,

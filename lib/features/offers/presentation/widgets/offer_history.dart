@@ -122,6 +122,7 @@ class OfferTile extends StatelessWidget {
       listing.acceptedOfferId == offer.id) {
     return ('Accepted', (c) => AppPalette.of(c).success);
   }
+  if (offer.status == OfferStatus.withdrawn) return ('Withdrawn', muted);
   if (offer.status == OfferStatus.declined || phase == ListingPhase.sold) {
     return ('Declined', muted);
   }

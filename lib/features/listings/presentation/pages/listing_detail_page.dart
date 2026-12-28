@@ -467,8 +467,12 @@ class _OfferBar extends StatelessWidget {
     final open = phase == ListingPhase.open;
     final sold = phase == ListingPhase.sold;
 
+    final heldForMe =
+        phase == ListingPhase.reserved && listing.reservedFor == me?.uid;
     final caption = switch (phase) {
       ListingPhase.sold => 'Sold',
+      ListingPhase.reserved when heldForMe => 'Held for you',
+      ListingPhase.reserved => 'Offer accepted',
       ListingPhase.withdrawn => 'No longer listed',
       ListingPhase.open when bid == null => 'Asking price',
       ListingPhase.open when leading => 'Your offer leads',
@@ -519,6 +523,13 @@ class _OfferBar extends StatelessWidget {
         key: key,
         onPressed: phase == ListingPhase.withdrawn ? null : onPressed,
         child: Text(label),
+      );
+    } else if (heldForMe) {
+      // The seller accepted this buyer's offer; they choose in My offers.
+      button = FilledButton(
+        key: const Key('decide-now'),
+        onPressed: () => context.push(AppRoutes.myOffers),
+        child: const Text('Decide now'),
       );
     } else {
       button = FilledButton(

@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../../core/utils/clock.dart';
+import '../../../bidding/data/models/bidding_models.dart';
+import '../../../bidding/domain/entities/bidding.dart';
 import '../../domain/bidding_window.dart';
 import '../../domain/entities/listing.dart';
 import '../models/listing_model.dart';
@@ -81,7 +83,48 @@ class ListingsRemoteDataSource {
     required String listingId,
     required String sellerId,
     int? newAskingPrice,
-  }) {
+  }) async {
+    final renewed = await _renew(listingId, sellerId, newAskingPrice);
+    await _tellEarlierBidders(renewed);
+    return renewed;
+  }
+
+  /// Earlier bidders hear the car is back, in one batch. Best effort: the
+  /// renewal already happened, so a failed note doesn't undo it.
+  Future<void> _tellEarlierBidders(Listing renewed) async {
+    try {
+      final offers = await _listings
+          .doc(renewed.id)
+          .collection('offers')
+          .where('window', isEqualTo: renewed.windowNumber - 1)
+          .get();
+      final buyers = {
+        for (final doc in offers.docs) doc.data()['buyerId'] as String? ?? '',
+      }..remove('');
+      if (buyers.isEmpty) return;
+      final batch = _firestore.batch();
+      for (final uid in buyers) {
+        final (ref, data) = ActivityModel.note(
+          _firestore,
+          uid: uid,
+          type: ActivityType.renewed,
+          title: 'The ${renewed.title} is back',
+          body: renewed.priceLowered
+              ? 'Bidding is open again at a lower price.'
+              : 'Bidding is open again for 7 days.',
+          listingId: renewed.id,
+        );
+        batch.set(ref, data);
+      }
+      await batch.commit();
+    } catch (_) {}
+  }
+
+  Future<Listing> _renew(
+    String listingId,
+    String sellerId,
+    int? newAskingPrice,
+  ) {
     final ref = _listings.doc(listingId);
     return _firestore.runTransaction((tx) async {
       final snapshot = await tx.get(ref);
