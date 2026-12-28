@@ -1,0 +1,15 @@
+{
+  "name": "bidcar-rules-tests",
+  "private": true,
+  "description": "Replays BidCar's Firestore writes against firestore.rules on the emulator.",
+  "type": "module",
+  "scripts": {
+    "test": "firebase emulators:exec --only firestore --project demo-bidcar \"node --test --test-concurrency=1 test/rules.test.js\"",
+    "test:only": "node --test --test-concurrency=1 test/rules.test.js"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
+    "firebase": "^12.19.0",
+    "firebase-tools": "^15.40.0"
+  }
+}

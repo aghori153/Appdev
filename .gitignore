@@ -49,3 +49,9 @@ app.*.map.json
 
 # Golden test diffs written on failure
 test/**/failures/
+
+# Rules tests
+rules/node_modules/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log

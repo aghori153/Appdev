@@ -1,5 +1,5 @@
-// End-to-end listings flow against the Firebase Local Emulator Suite.
-// Start the emulators first (`firebase emulators:start`), then run:
+// End-to-end listings flow against the Firebase Local Emulator Suite, with
+// the security rules on. Start the emulators first (see README), then run:
 //
 //   flutter test integration_test --dart-define=USE_EMULATOR=true
 import 'package:bidcar/app/app.dart';
@@ -8,13 +8,14 @@ import 'package:bidcar/core/prefs/app_prefs.dart';
 import 'package:bidcar/core/firebase/firebase_setup.dart';
 import 'package:bidcar/features/auth/domain/usecases/sign_up.dart';
 import 'package:bidcar/features/auth/presentation/cubit/auth_cubit.dart';
-import 'package:bidcar/features/listings/data/datasources/listings_remote_data_source.dart';
+import 'package:bidcar/features/listings/data/models/listing_model.dart';
 import 'package:bidcar/features/listings/data/demo_listings.dart';
 import 'package:bidcar/features/listings/presentation/cubit/favourites_cubit.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+
+import 'helpers/emulator_admin.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -30,8 +31,9 @@ void main() {
   testWidgets('a published car appears in search and its price updates live', (
     tester,
   ) async {
+    // Published as if by an inspector: members can't create listings.
     final civic = DemoListings.all.first;
-    await sl<ListingsRemoteDataSource>().put(civic);
+    await EmulatorAdmin.set('listings/${civic.id}', ListingModel.toMap(civic));
 
     final auth = sl<AuthCubit>()..start();
     await tester.pumpWidget(
@@ -52,10 +54,9 @@ void main() {
     await tester.pumpUntilFound(find.text('2019 Honda Civic Oriel'));
 
     // Change the price in Firestore: the card updates without a refresh.
-    await FirebaseFirestore.instance
-        .collection('listings')
-        .doc(civic.id)
-        .update({'askingPrice': 4900000});
+    await EmulatorAdmin.update('listings/${civic.id}', {
+      'askingPrice': 4900000,
+    });
     await tester.pumpUntilFound(find.text('Rs 49 lakh'));
   });
 }

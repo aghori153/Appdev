@@ -1,0 +1,887 @@
+rules_version = '2';
+
+// BidCar security rules.
+//
+// BidCar has no server code: the phone does the work and these rules check
+// it. Every write the app makes matches one named "move" below (renew,
+// place an offer, accept, take the car...), and a write that matches no
+// move is refused. Deadlines use request.time, the server's clock, so
+// changing the phone's clock doesn't help.
+//
+// get(path) reads a document as it was before the write; getAfter(path)
+// reads it as it will be once the whole batch or transaction lands. That
+// is how one document's rule checks that a matching change happens to
+// another document in the same write (the offer and the listing's top
+// offer, the deposit and the wallet).
+//
+// rules/test/ replays the app's writes against these rules on the
+// Firestore emulator: `cd rules && npm test`.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Who is asking
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function me() {
+      return request.auth.uid;
+    }
+
+    // Inspectors are staff: an admin sets role: 'inspector' on their
+    // users document in the Firebase console. Members can't (see users).
+    function isInspector() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(me()))
+        && get(/databases/$(database)/documents/users/$(me())).data.role == 'inspector';
+    }
+
+    // Paths
+
+    function listingPath(id) {
+      return /databases/$(database)/documents/listings/$(id);
+    }
+
+    function offerPath(listingId, offerId) {
+      return /databases/$(database)/documents/listings/$(listingId)/offers/$(offerId);
+    }
+
+    function bidPath(id) {
+      return /databases/$(database)/documents/bids/$(id);
+    }
+
+    function walletPath(uid) {
+      return /databases/$(database)/documents/wallets/$(uid);
+    }
+
+    // Writes
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function changed() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    // A deadline the phone worked out from its own clock, within 15
+    // minutes of the server's answer (phone clocks drift a little).
+    function near(t, target) {
+      return t is timestamp
+        && t > target - duration.value(15, 'm')
+        && t < target + duration.value(15, 'm');
+    }
+
+    // Bidding windows (mirrors lib/features/listings/domain/bidding_window.dart)
+
+    function windowNumber(l) {
+      return l.get('windowNumber', 1);
+    }
+
+    function windowEnds(l) {
+      return l.get('windowEndsAt', l.publishedAt + duration.value(7, 'd'));
+    }
+
+    function reservation(l) {
+      return l.get('reservedUntil', null);
+    }
+
+    function topBid(l) {
+      return l.get('highestBid', null);
+    }
+
+    function isOpen(l) {
+      return l.status == 'live'
+        && reservation(l) == null
+        && request.time < windowEnds(l);
+    }
+
+    function hasMeaningfulOffer(l) {
+      return topBid(l) != null && topBid(l) >= l.askingPrice * 0.85;
+    }
+
+    function isDeciding(l) {
+      return l.status == 'live'
+        && reservation(l) == null
+        && request.time >= windowEnds(l)
+        && hasMeaningfulOffer(l)
+        && request.time < windowEnds(l) + duration.value(48, 'h');
+    }
+
+    // Closed with nothing to accept: renew, or re-inspect after window 4.
+    function isClosedForGood(l) {
+      return l.status == 'live'
+        && reservation(l) == null
+        && request.time >= windowEnds(l)
+        && !isDeciding(l);
+    }
+
+    function isReservedNow(l) {
+      return l.status == 'live'
+        && reservation(l) != null
+        && request.time < reservation(l);
+    }
+
+    function canAccept(l) {
+      return isOpen(l) || isDeciding(l);
+    }
+
+    function canRenew(l) {
+      return windowNumber(l) < 4 && (isClosedForGood(l) || isDeciding(l));
+    }
+
+    // The car can still go to someone in a bid: open, deciding, or held
+    // while a buyer chooses.
+    function inPlay(id) {
+      return exists(listingPath(id))
+        && (canAccept(get(listingPath(id)).data)
+            || isReservedNow(get(listingPath(id)).data));
+    }
+
+    // Deposits (mirrors lib/features/bidding/domain/bid_rules.dart)
+
+    function band(price) {
+      return price < 2000000 ? 10000 : (price <= 5000000 ? 25000 : 50000);
+    }
+
+    function bandOf(listingId) {
+      return band(get(listingPath(listingId)).data.askingPrice);
+    }
+
+    function biggest(a, b) {
+      return a > b ? a : b;
+    }
+
+    // Users
+
+    match /users/{uid} {
+      allow get: if signedIn() && me() == uid;
+
+      // Everyone signs up as a member. Only an admin makes an inspector.
+      allow create: if signedIn()
+        && me() == uid
+        && incoming().keys().hasOnly(['email', 'name', 'role', 'createdAt'])
+        && incoming().role == 'user'
+        && incoming().name is string
+        && incoming().name.size() > 0
+        && incoming().name.size() <= 80
+        && incoming().email.lower() == request.auth.token.email.lower()
+        && incoming().createdAt == request.time;
+
+      allow update: if signedIn()
+        && me() == uid
+        && changed().hasOnly(['name'])
+        && incoming().name is string
+        && incoming().name.size() > 0
+        && incoming().name.size() <= 80;
+
+      match /favourites/{listingId} {
+        allow read, delete: if signedIn() && me() == uid;
+        allow create, update: if signedIn()
+          && me() == uid
+          && incoming().keys().hasOnly(['savedAt'])
+          && incoming().savedAt == request.time;
+      }
+
+      // The Activity inbox. Notes are written by whoever caused them (the
+      // buyer's offer notifies the seller), so creating one for someone
+      // else needs a real link to them through the car.
+      match /activity/{noteId} {
+        allow read: if signedIn() && me() == uid;
+
+        allow update: if signedIn()
+          && me() == uid
+          && changed().hasOnly(['read'])
+          && incoming().read == true;
+
+        allow create: if signedIn()
+          && validNote()
+          && (me() == uid || noteAboutSharedCar(uid));
+
+        function validNote() {
+          let d = incoming();
+          return d.keys().hasOnly(['type', 'title', 'body', 'listingId', 'read', 'createdAt'])
+            && d.keys().hasAll(['type', 'title', 'body', 'read', 'createdAt'])
+            && d.type in ['newOffer', 'outbid', 'won', 'chooseCar', 'buyerChose',
+                          'renewed', 'depositReleased', 'sold']
+            && d.title is string && d.title.size() <= 120
+            && d.body is string && d.body.size() <= 400
+            && d.read == false
+            && d.createdAt == request.time;
+        }
+
+        // Seller to buyer or buyer to seller about the seller's car; or the
+        // new top bidder telling the bidder they just replaced.
+        function noteAboutSharedCar(target) {
+          let listingId = incoming().get('listingId', null);
+          return listingId is string
+            && (getAfter(listingPath(listingId)).data.sellerId in [me(), target]
+                || (incoming().type == 'outbid'
+                    && get(listingPath(listingId)).data.topBidderId == target
+                    && getAfter(listingPath(listingId)).data.topBidderId == me()));
+        }
+      }
+    }
+
+    // Inspection requests
+
+    match /inspectionRequests/{requestId} {
+      // A missing document reveals nothing (re-inspection checks for one).
+      allow get: if signedIn()
+        && (resource == null || resource.data.sellerId == me() || isInspector());
+
+      // "My listings" asks for sellerId == me; the queue is for inspectors.
+      allow list: if signedIn() && (resource.data.sellerId == me() || isInspector());
+
+      allow create: if signedIn()
+        && validNewRequest()
+        && (!('reinspectionOf' in incoming()) || reinspectionOk(incoming().reinspectionOf));
+
+      allow update: if isInspector() && (claimOk() || publishOk());
+
+      function validNewRequest() {
+        let d = incoming();
+        return d.keys().hasOnly(['sellerId', 'sellerName', 'status', 'inspectorId',
+                                 'inspectorName', 'createdAt', 'car', 'reinspectionOf'])
+          && d.sellerId == me()
+          && d.sellerName is string
+          && d.status == 'pending'
+          && d.inspectorId == null
+          && d.inspectorName == null
+          && d.createdAt == request.time
+          && d.car is map
+          && d.car.make is string
+          && d.car.model is string
+          && d.car.askingPrice is int
+          && d.car.askingPrice >= 100000;
+      }
+
+      // The old listing is withdrawn in the same batch, by its seller.
+      function reinspectionOk(listingId) {
+        return get(listingPath(listingId)).data.sellerId == me()
+          && getAfter(listingPath(listingId)).data.status == 'withdrawn';
+      }
+
+      // Nobody else holds it, and it isn't published yet.
+      function claimOk() {
+        return changed().hasOnly(['status', 'inspectorId', 'inspectorName'])
+          && resource.data.status != 'published'
+          && (resource.data.inspectorId == null || resource.data.inspectorId == me())
+          && incoming().status == 'inProgress'
+          && incoming().inspectorId == me()
+          && incoming().inspectorName is string;
+      }
+
+      // Only the inspector holding it, with the listing created alongside.
+      function publishOk() {
+        return changed().hasOnly(['status'])
+          && resource.data.inspectorId == me()
+          && incoming().status == 'published'
+          && getAfter(listingPath(requestId)).data.status == 'live';
+      }
+    }
+
+    // Listings
+
+    match /listings/{listingId} {
+      allow read: if signedIn();
+
+      // Published by inspectors (and the demo button, also inspectors).
+      allow create: if isInspector() && validListing();
+
+      allow update: if signedIn() && listingMove();
+
+      // The changed fields are worked out once (let) and passed to each move.
+      function listingMove() {
+        return sellerRenews()
+          || sellerSells()
+          || sellerReserves()
+          || sellerWithdraws()
+          || buyerBeatsTopOffer()
+          || topOfferReplaced()
+          || buyerTakesReservedCar()
+          || buyerLetsReservedCarGo()
+          || winnerBacksOut()
+          || (isInspector() && validListing());
+      }
+
+      allow delete: if false;
+
+      function validListing() {
+        let d = incoming();
+        return d.sellerId is string
+          && d.askingPrice is int
+          && d.askingPrice >= 100000
+          && d.status in ['live', 'sold', 'withdrawn']
+          && d.get('windowNumber', 1) is int
+          && d.get('windowNumber', 1) >= 1
+          && d.get('windowNumber', 1) <= 4;
+      }
+
+      // Seller moves
+
+      // A new 7-day window: the top offer resets; the price may stay or
+      // drop, and a drop remembers the old price for the badge.
+      function sellerRenews() {
+        let o = resource.data;
+        let d = incoming();
+        return incoming().get('windowNumber', 1) != windowNumber(o)
+          && changed().hasOnly(['windowNumber', 'windowEndsAt', 'highestBid', 'topBidderId',
+                                  'topOfferId', 'offerCount', 'askingPrice', 'previousAskingPrice'])
+          && o.sellerId == me()
+          && canRenew(o)
+          && d.windowNumber == windowNumber(o) + 1
+          && near(d.windowEndsAt, request.time + duration.value(7, 'd'))
+          && d.highestBid == null
+          && d.topBidderId == null
+          && d.get('topOfferId', null) == null
+          && d.offerCount == 0
+          && d.askingPrice is int
+          && d.askingPrice >= 100000
+          && ((d.askingPrice < o.askingPrice && d.previousAskingPrice == o.askingPrice)
+              || (d.askingPrice == o.askingPrice && !('previousAskingPrice' in changed())));
+      }
+
+      // An offer from this window that still stands.
+      function acceptable(o, offerId) {
+        let offer = get(offerPath(listingId, offerId)).data;
+        return offer.status == 'pending' && offer.get('window', 1) == windowNumber(o);
+      }
+
+      // Sold: the offer becomes accepted and the buyer's bid is won, in
+      // the same write.
+      function sellerSells() {
+        let o = resource.data;
+        let d = incoming();
+        return d.status == 'sold'
+          && o.status == 'live'
+          && o.get('reservedFor', null) == null
+          && changed().hasOnly(['status', 'acceptedOfferId', 'soldAt'])
+          && o.sellerId == me()
+          && d.soldAt == request.time
+          && canAccept(o)
+          && acceptable(o, d.acceptedOfferId)
+          && getAfter(offerPath(listingId, d.acceptedOfferId)).data.status == 'accepted'
+          && bidWonOrNone(get(offerPath(listingId, d.acceptedOfferId)).data);
+      }
+
+      function bidWonOrNone(offer) {
+        return offer.get('bidId', null) == null
+          || getAfter(bidPath(offer.bidId)).data.status == 'won';
+      }
+
+      // Held for 24 hours while a buyer with a group chooses. The bid gets
+      // the matching choice in the same write.
+      function sellerReserves() {
+        let o = resource.data;
+        let d = incoming();
+        return d.get('reservedFor', null) != null
+          && o.get('reservedFor', null) == null
+          && changed().hasOnly(['acceptedOfferId', 'reservedFor', 'reservedUntil'])
+          && o.sellerId == me()
+          && near(d.reservedUntil, request.time + duration.value(24, 'h'))
+          && canAccept(o)
+          && acceptable(o, d.acceptedOfferId)
+          && heldForOfferBuyer(d, get(offerPath(listingId, d.acceptedOfferId)).data);
+      }
+
+      function heldForOfferBuyer(d, offer) {
+        return d.reservedFor == offer.buyerId
+          && offer.bidId is string
+          && getAfter(bidPath(offer.bidId)).data.pendingChoice.offerId == d.acceptedOfferId;
+      }
+
+      // Off BidCar, replaced by a re-inspection, once every free window is
+      // used.
+      function sellerWithdraws() {
+        let o = resource.data;
+        return incoming().status == 'withdrawn'
+          && changed().hasOnly(['status'])
+          && o.sellerId == me()
+          && windowNumber(o) >= 4
+          && isClosedForGood(o);
+      }
+
+      // Buyer moves
+
+      // A new top offer: the offer document named by topOfferId is created
+      // in the same write, by this buyer, for exactly this amount.
+      function buyerBeatsTopOffer() {
+        let o = resource.data;
+        let d = incoming();
+        return d.get('offerCount', 0) != o.get('offerCount', 0)
+          && d.get('topBidderId', null) == me()
+          && changed().hasOnly(['highestBid', 'topBidderId', 'offerCount', 'topOfferId'])
+          && d.topBidderId == me()
+          && d.offerCount == o.get('offerCount', 0) + 1
+          && d.topOfferId is string
+          && o.sellerId != me()
+          && isOpen(o)
+          && !exists(offerPath(listingId, d.topOfferId))
+          && getAfter(offerPath(listingId, d.topOfferId)).data.buyerId == me()
+          && getAfter(offerPath(listingId, d.topOfferId)).data.amount == d.highestBid
+          && d.highestBid is int
+          && d.highestBid <= o.askingPrice * 2
+          && (topBid(o) == null
+              ? d.highestBid >= o.askingPrice * 0.5
+              : d.highestBid >= topBid(o) + 10000);
+      }
+
+      // The top offer was withdrawn (by its buyer, or by anyone once that
+      // buyer has bought another car): the next standing offer moves up,
+      // or nothing if there is none.
+      function topOfferReplaced() {
+        let o = resource.data;
+        let d = incoming();
+        let oldTop = o.get('topOfferId', null);
+        return o.get('topBidderId', null) != null
+          && d.get('topBidderId', null) != o.topBidderId
+          && d.get('offerCount', 0) == o.get('offerCount', 0)
+          && changed().hasOnly(['highestBid', 'topBidderId', 'topOfferId'])
+          && d.topBidderId != o.topBidderId
+          && (o.topBidderId == me()
+              || (oldTop != null && buyerHasFinished(get(offerPath(listingId, oldTop)).data)))
+          && (oldTop == null
+              || getAfter(offerPath(listingId, oldTop)).data.status == 'withdrawn')
+          && (d.topBidderId == null
+              ? d.highestBid == null && d.get('topOfferId', null) == null
+              : nextTopOk(o, d));
+      }
+
+      function nextTopOk(o, d) {
+        let offer = getAfter(offerPath(listingId, d.topOfferId)).data;
+        return offer.status == 'pending'
+          && offer.get('window', 1) == windowNumber(o)
+          && offer.buyerId == d.topBidderId
+          && offer.amount == d.highestBid
+          && d.highestBid <= topBid(o);
+      }
+
+      // The buyer it was held for takes it (also when the 24 hours ran out
+      // and the app settles it for them).
+      function buyerTakesReservedCar() {
+        let o = resource.data;
+        let d = incoming();
+        return d.status == 'sold'
+          && reservation(o) != null
+          && changed().hasOnly(['status', 'reservedFor', 'reservedUntil', 'soldAt'])
+          && o.get('reservedFor', null) == me()
+          && d.reservedFor == null
+          && d.reservedUntil == null
+          && d.soldAt == request.time
+          && getAfter(offerPath(listingId, o.acceptedOfferId)).data.status == 'accepted';
+      }
+
+      // ...or lets it go, within the 24 hours, to wait for a car higher in
+      // their group. Their offer is withdrawn in the same write.
+      function buyerLetsReservedCarGo() {
+        let o = resource.data;
+        let d = incoming();
+        return reservation(o) != null
+          && d.get('reservedFor', null) == null
+          && d.status == o.status
+          && changed().hasOnly(['acceptedOfferId', 'reservedFor', 'reservedUntil'])
+          && d.acceptedOfferId == null
+          && o.get('reservedFor', null) == me()
+          && request.time < reservation(o)
+          && d.reservedFor == null
+          && d.reservedUntil == null
+          && getAfter(offerPath(listingId, o.acceptedOfferId)).data.status == 'withdrawn';
+      }
+
+      // The winner won't buy: the car goes back to its seller, and the
+      // winner's bid is forfeited (deposit to the seller) in the same write.
+      function winnerBacksOut() {
+        let o = resource.data;
+        let d = incoming();
+        return d.status == 'live'
+          && o.get('acceptedOfferId', null) != null
+          && d.get('acceptedOfferId', null) == null
+          && changed().hasOnly(['status', 'acceptedOfferId', 'reservedFor', 'reservedUntil',
+                                'highestBid', 'topBidderId', 'topOfferId'])
+          && (o.status == 'sold'
+              || (o.get('reservedFor', null) == me() && request.time >= reservation(o)))
+          && forfeitedBy(get(offerPath(listingId, o.acceptedOfferId)).data)
+          && d.acceptedOfferId == null
+          && d.reservedFor == null
+          && d.reservedUntil == null
+          && d.highestBid == null
+          && d.topBidderId == null
+          && d.get('topOfferId', null) == null;
+      }
+
+      function forfeitedBy(offer) {
+        return offer.buyerId == me()
+          && offer.bidId is string
+          && getAfter(bidPath(offer.bidId)).data.status == 'forfeited';
+      }
+
+      // Offers
+
+      match /offers/{offerId} {
+        // Offer history is public to members, like an auction board.
+        allow read: if signedIn();
+
+        allow create: if isInspector() || newOfferOk();
+
+        allow update: if signedIn()
+          && changed().hasOnly(['status'])
+          && (isInspector() || offerAccepted() || offerDeclined() || offerWithdrawn());
+
+        allow delete: if false;
+
+        // The listing's top offer points at this offer in the same write
+        // (buyerBeatsTopOffer checks the amount), and the buyer has an
+        // active bid holding this car.
+        function newOfferOk() {
+          let d = incoming();
+          let listingAfter = getAfter(listingPath(listingId)).data;
+          let bid = get(bidPath(d.bidId)).data;
+          return signedIn()
+            && d.keys().hasOnly(['buyerId', 'buyerName', 'amount', 'status', 'createdAt',
+                                 'window', 'bidId'])
+            && d.keys().hasAll(['buyerId', 'buyerName', 'amount', 'status', 'createdAt',
+                                'window', 'bidId'])
+            && d.buyerId == me()
+            && d.buyerName is string
+            && d.buyerName.size() <= 80
+            && d.status == 'pending'
+            && d.createdAt == request.time
+            && d.window == windowNumber(listingAfter)
+            && listingAfter.get('topOfferId', null) == offerId
+            && listingAfter.highestBid == d.amount
+            && bid.buyerId == me()
+            && bid.status == 'active'
+            && listingId in bid.listingIds;
+        }
+
+        // The listing is sold to this offer in the same write, by its
+        // seller, or by the buyer taking a car held for them.
+        function offerAccepted() {
+          let listingAfter = getAfter(listingPath(listingId)).data;
+          return resource.data.status == 'pending'
+            && incoming().status == 'accepted'
+            && listingAfter.status == 'sold'
+            && listingAfter.acceptedOfferId == offerId
+            && (listingAfter.sellerId == me() || resource.data.buyerId == me());
+        }
+
+        // The car was sold to another offer.
+        function offerDeclined() {
+          let listingAfter = getAfter(listingPath(listingId)).data;
+          return resource.data.status == 'pending'
+            && incoming().status == 'declined'
+            && listingAfter.status == 'sold'
+            && listingAfter.acceptedOfferId != offerId
+            && listingAfter.sellerId == me();
+        }
+
+        // Taken back by its buyer, or by anyone once that buyer has bought
+        // another car (so a won buyer's offers don't block other sellers).
+        function offerWithdrawn() {
+          return resource.data.status in ['pending', 'declined']
+            && incoming().status == 'withdrawn'
+            && (resource.data.buyerId == me() || buyerHasFinished(resource.data));
+        }
+      }
+    }
+
+    // The offer's bid is no longer taking cars: won, done or released.
+    function buyerHasFinished(offer) {
+      return offer.get('bidId', null) is string
+        && get(bidPath(offer.bidId)).data.status != 'active';
+    }
+
+    // Bids: a single car or a group of 2-3, each holding one deposit
+
+    match /bids/{bidId} {
+      // Sellers read a buyer's bid when accepting their offer. Bid ids are
+      // only found through offers, which already show the buyer.
+      allow get: if signedIn();
+
+      // "My offers" asks for buyerId == me.
+      allow list: if signedIn() && resource.data.buyerId == me();
+
+      allow create: if signedIn() && newBidOk();
+
+      allow update: if signedIn() && bidMove();
+
+      // The changed fields are worked out once (let) and passed to each move.
+      function bidMove() {
+        return carAdded()
+          || buyerTakes()
+          || buyerKeepsWaiting()
+          || finishedCarsDropped()
+          || depositReleased()
+          || winnerFinishes()
+          || sellerHoldsCar()
+          || sellerSellsToBid();
+      }
+
+      allow delete: if false;
+
+      // The deposit moves from balance to held in the same write, naming
+      // this bid.
+      function moved(dBalance, dHeld) {
+        let before = get(walletPath(me())).data;
+        let after = getAfter(walletPath(me())).data;
+        return after.balance == before.balance + dBalance
+          && after.get('held', 0) == before.get('held', 0) + dHeld
+          && after.ref == bidId;
+      }
+
+      function biddable(id) {
+        return exists(listingPath(id))
+          && get(listingPath(id)).data.sellerId != me()
+          && isOpen(get(listingPath(id)).data);
+      }
+
+      function newBidOk() {
+        let d = incoming();
+        let ids = d.listingIds;
+        return d.keys().hasOnly(['buyerId', 'type', 'listingIds', 'deposit', 'status',
+                                 'wonListingId', 'createdAt', 'pendingChoice'])
+          && d.buyerId == me()
+          && d.status == 'active'
+          && d.wonListingId == null
+          && d.pendingChoice == null
+          && near(d.createdAt, request.time)
+          && ids is list
+          && ids.size() >= 1
+          && ids.size() <= 3
+          && ids.toSet().size() == ids.size()
+          && d.type == (ids.size() >= 2 ? 'group' : 'single')
+          && biddable(ids[0])
+          && (ids.size() < 2 || biddable(ids[1]))
+          && (ids.size() < 3 || biddable(ids[2]))
+          && d.deposit == biggest(bandOf(ids[0]),
+                                  biggest(ids.size() < 2 ? 0 : bandOf(ids[1]),
+                                          ids.size() < 3 ? 0 : bandOf(ids[2])))
+          && moved(-d.deposit, d.deposit);
+      }
+
+      // One more car on the end of a group; the deposit rises to its band
+      // if it's dearer, and only the difference is held.
+      function carAdded() {
+        let o = resource.data;
+        let d = incoming();
+        let n = o.listingIds.size();
+        return changed().hasOnly(['listingIds', 'deposit'])
+          && o.buyerId == me()
+          && o.type == 'group'
+          && o.status == 'active'
+          && n < 3
+          && d.listingIds.size() == n + 1
+          && d.listingIds[0:n] == o.listingIds
+          && !(d.listingIds[n] in o.listingIds)
+          && biddable(d.listingIds[n])
+          && d.deposit == biggest(o.deposit, bandOf(d.listingIds[n]))
+          && moved(o.deposit - d.deposit, d.deposit - o.deposit);
+      }
+
+      // The held car is taken (also after the 24 hours ran out).
+      function buyerTakes() {
+        let o = resource.data;
+        let d = incoming();
+        return changed().hasOnly(['status', 'wonListingId', 'pendingChoice'])
+          && o.buyerId == me()
+          && o.status == 'active'
+          && o.get('pendingChoice', null) != null
+          && d.status == 'won'
+          && d.wonListingId == o.pendingChoice.listingId
+          && d.pendingChoice == null
+          && getAfter(listingPath(o.pendingChoice.listingId)).data.status == 'sold';
+      }
+
+      // The held car is let go within the 24 hours and leaves the group.
+      function buyerKeepsWaiting() {
+        let o = resource.data;
+        let d = incoming();
+        return changed().hasOnly(['pendingChoice', 'listingIds'])
+          && o.buyerId == me()
+          && o.status == 'active'
+          && o.get('pendingChoice', null) != null
+          && request.time < o.pendingChoice.deadline
+          && d.pendingChoice == null
+          && d.listingIds == o.listingIds.removeAll([o.pendingChoice.listingId]);
+      }
+
+      // A car can leave a bid only once it can no longer come to the buyer.
+      function gone(ids, i, kept) {
+        return ids.size() <= i || ids[i] in kept || !inPlay(ids[i]);
+      }
+
+      function finishedCarsDropped() {
+        let o = resource.data;
+        let d = incoming();
+        return changed().hasOnly(['listingIds'])
+          && o.buyerId == me()
+          && o.status == 'active'
+          && o.get('pendingChoice', null) == null
+          && d.listingIds.size() >= 1
+          && d.listingIds.size() < o.listingIds.size()
+          && o.listingIds.hasAll(d.listingIds)
+          && gone(o.listingIds, 0, d.listingIds)
+          && gone(o.listingIds, 1, d.listingIds)
+          && gone(o.listingIds, 2, d.listingIds);
+      }
+
+      // Every car has gone elsewhere or closed: the deposit comes back.
+      function depositReleased() {
+        let o = resource.data;
+        return changed().hasOnly(['status'])
+          && o.buyerId == me()
+          && o.status == 'active'
+          && o.get('pendingChoice', null) == null
+          && incoming().status == 'released'
+          && gone(o.listingIds, 0, [])
+          && gone(o.listingIds, 1, [])
+          && gone(o.listingIds, 2, [])
+          && moved(o.deposit, -o.deposit);
+      }
+
+      // After winning: handover done (deposit was part of the price), or
+      // backed out (deposit forfeited, car back to its seller).
+      function winnerFinishes() {
+        let o = resource.data;
+        let d = incoming();
+        let lapsedChoice = o.status == 'active'
+          && o.get('pendingChoice', null) != null
+          && request.time >= o.pendingChoice.deadline;
+        let car = o.status == 'won' ? o.wonListingId
+          : (lapsedChoice ? o.pendingChoice.listingId : null);
+        return changed().hasOnly(['status', 'wonListingId', 'pendingChoice'])
+          && o.buyerId == me()
+          && (o.status == 'won' || lapsedChoice)
+          && d.status in ['completed', 'forfeited']
+          && d.wonListingId == car
+          && d.pendingChoice == null
+          && moved(0, -o.deposit)
+          && (d.status == 'completed' || getAfter(listingPath(car)).data.status == 'live');
+      }
+
+      // Index of a car in a group (0 if it's first or alone).
+      function priority(ids, id) {
+        return ids[0] == id ? 0 : (ids.size() > 1 && ids[1] == id ? 1 : 2);
+      }
+
+      // A car the buyer ranked higher can still be accepted.
+      function higherStillOpen(ids, id) {
+        let i = priority(ids, id);
+        return (i >= 1 && exists(listingPath(ids[0])) && canAccept(get(listingPath(ids[0])).data))
+          || (i == 2 && exists(listingPath(ids[1])) && canAccept(get(listingPath(ids[1])).data));
+      }
+
+      // The seller of a lower-priority car accepted: the buyer gets 24
+      // hours to choose, and the listing is held for them in the same write.
+      function sellerHoldsCar() {
+        let o = resource.data;
+        let choice = incoming().pendingChoice;
+        let listingAfter = getAfter(listingPath(choice.listingId)).data;
+        return changed().hasOnly(['pendingChoice'])
+          && o.status == 'active'
+          && o.get('pendingChoice', null) == null
+          && choice.keys().hasOnly(['listingId', 'offerId', 'deadline'])
+          && choice.listingId in o.listingIds
+          && get(listingPath(choice.listingId)).data.sellerId == me()
+          && near(choice.deadline, request.time + duration.value(24, 'h'))
+          && listingAfter.reservedFor == o.buyerId
+          && listingAfter.acceptedOfferId == choice.offerId
+          && higherStillOpen(o.listingIds, choice.listingId);
+      }
+
+      // The seller of the buyer's top remaining car accepted: won. The
+      // listing is sold to this bid's offer in the same write.
+      function sellerSellsToBid() {
+        let o = resource.data;
+        let d = incoming();
+        let carId = d.wonListingId;
+        let listingAfter = getAfter(listingPath(carId)).data;
+        return changed().hasOnly(['status', 'wonListingId', 'pendingChoice'])
+          && o.status == 'active'
+          && d.status == 'won'
+          && d.pendingChoice == null
+          && carId in o.listingIds
+          && get(listingPath(carId)).data.sellerId == me()
+          && listingAfter.status == 'sold'
+          && getAfter(offerPath(carId, listingAfter.acceptedOfferId)).data.bidId == bidId
+          && !higherStillOpen(o.listingIds, carId);
+      }
+    }
+
+    // Wallets (simulated money)
+
+    match /wallets/{uid} {
+      allow get: if signedIn() && me() == uid;
+      allow create, update: if signedIn() && (ownerMoves() || sellerPaidOnForfeit());
+
+      function balanceBefore() {
+        return resource == null ? 0 : resource.data.get('balance', 0);
+      }
+
+      function heldBefore() {
+        return resource == null ? 0 : resource.data.get('held', 0);
+      }
+
+      function ownerMoves() {
+        let d = incoming();
+        return me() == uid
+          && d.keys().hasOnly(['balance', 'held', 'ref'])
+          && d.balance is int && d.balance >= 0
+          && d.held is int && d.held >= 0
+          && (demoTopUp() || matchesBid(d.ref, d.balance - balanceBefore(), d.held - heldBefore()));
+      }
+
+      // Demo money: Rs 1 lakh at a time (real payments are future work).
+      function demoTopUp() {
+        return incoming().ref == null
+          && incoming().held == heldBefore()
+          && incoming().balance == balanceBefore() + 100000;
+      }
+
+      // The move matches what happens to the named bid in the same write.
+      function matchesBid(ref, dBalance, dHeld) {
+        let before = exists(bidPath(ref)) ? get(bidPath(ref)).data : null;
+        let after = getAfter(bidPath(ref)).data;
+        return ref is string
+          && after.buyerId == me()
+          && (
+            // New bid: its deposit is held.
+            (before == null && after.status == 'active'
+              && dHeld == after.deposit && dBalance == -dHeld)
+            // Car added to a group: only the rise is held.
+            || (before != null && before.status == 'active' && after.status == 'active'
+              && after.listingIds.size() == before.listingIds.size() + 1
+              && dHeld == after.deposit - before.deposit && dBalance == -dHeld)
+            // Released: back to the balance.
+            || (before != null && before.status == 'active' && after.status == 'released'
+              && dHeld == -before.deposit && dBalance == before.deposit)
+            // Won and finished: the hold ends (paid, or forfeited).
+            || (before != null && before.status in ['active', 'won']
+              && after.status in ['completed', 'forfeited']
+              && dHeld == -before.deposit && dBalance == 0)
+          );
+      }
+
+      // A winner who backs out: 70% of their deposit to this seller, named
+      // by the bid, which is forfeited in the same write.
+      function sellerPaidOnForfeit() {
+        let d = incoming();
+        let before = get(bidPath(d.ref)).data;
+        let after = getAfter(bidPath(d.ref)).data;
+        return me() != uid
+          && (resource == null
+              ? d.keys().hasOnly(['balance', 'ref'])
+              : changed().hasOnly(['balance', 'ref']))
+          && d.ref is string
+          && after.buyerId == me()
+          && before.status in ['active', 'won']
+          && after.status == 'forfeited'
+          && getAfter(listingPath(after.wonListingId)).data.sellerId == uid
+          && d.balance == balanceBefore() + math.round(before.deposit * 0.7);
+      }
+    }
+  }
+}
