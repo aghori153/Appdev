@@ -23,7 +23,7 @@ dependencies:
   # Navigation
   go_router: ^18.2.0
 
-  # Backend (photos go to Cloudinary over http)
+  # Backend: Firebase for login and data, Supabase Storage for photos
   firebase_core: ^5.2.0
   firebase_auth: ^7.1.0
   cloud_firestore: ^7.2.0
@@ -41,6 +41,9 @@ dependencies:
   shimmer: ^4.0.0
   intl: ^0.20.3
   cupertino_icons: ^1.0.8
+  supabase: ^2.16.7
+  path_provider: ^2.1.7
+  path: ^1.9.1
 
 dev_dependencies:
   flutter_test:
