@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:get_it/get_it.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase/supabase.dart';
 
 import '../../features/auth/data/datasources/auth_remote_data_source.dart';
@@ -43,6 +44,7 @@ import '../../features/offers/data/repositories/offers_repository_impl.dart';
 import '../../features/offers/domain/repositories/offers_repository.dart';
 import '../../features/offers/domain/usecases/offer_usecases.dart';
 import '../../features/offers/presentation/cubit/offers_cubits.dart';
+import '../prefs/app_prefs.dart';
 import '../supabase/supabase_config.dart';
 import '../utils/clock.dart';
 
@@ -58,6 +60,10 @@ Clock get appClock => sl.isRegistered<Clock>() ? sl<Clock>() : const Clock();
 /// Firebase is initialised. Order: external clients, then data sources,
 /// repositories, use cases and finally Cubits/Blocs, feature by feature.
 Future<void> configureDependencies() async {
+  // Flags on this phone (intro and tips seen), loaded once so screens can
+  // read them without waiting.
+  sl.registerSingleton(AppPrefs(await SharedPreferences.getInstance()));
+
   // External
   sl
     ..registerLazySingleton<Clock>(Clock.new)
