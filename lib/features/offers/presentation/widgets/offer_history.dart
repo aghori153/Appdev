@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/di/injection.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../listings/domain/bidding_window.dart';
 import '../../../listings/domain/entities/listing.dart';
 import '../../domain/entities/offer.dart';
 import '../cubit/offers_cubits.dart';
@@ -104,18 +106,30 @@ class OfferTile extends StatelessWidget {
 }
 
 /// Where an offer stands, as a label and a colour, or null for nothing to
-/// say. A pending offer on a sold car lost, even if it was never marked
-/// declined (it arrived after the seller's choice was being made).
+/// say. Worked out, not stored:
+/// - a pending offer on a sold car lost, even if it was never marked
+///   declined (it arrived while the seller was choosing);
+/// - an offer from an earlier window expired when the seller renewed;
+/// - an offer whose window closed without a sale has expired too.
 (String, Color Function(BuildContext))? offerBadge(
   Offer offer,
-  Listing listing,
-) {
+  Listing listing, {
+  DateTime? now,
+}) {
+  final phase = BiddingWindow.phaseOf(listing, now ?? appClock.now());
+  Color muted(BuildContext c) => Theme.of(c).colorScheme.outline;
   if (offer.status == OfferStatus.accepted ||
       listing.acceptedOfferId == offer.id) {
     return ('Accepted', (c) => AppPalette.of(c).success);
   }
-  if (offer.status == OfferStatus.declined || !listing.isLive) {
-    return ('Declined', (c) => Theme.of(c).colorScheme.outline);
+  if (offer.status == OfferStatus.declined || phase == ListingPhase.sold) {
+    return ('Declined', muted);
+  }
+  if (offer.window < listing.windowNumber ||
+      phase == ListingPhase.awaitingRenewal ||
+      phase == ListingPhase.needsReinspection ||
+      phase == ListingPhase.withdrawn) {
+    return ('Expired', muted);
   }
   if (offer.amount == listing.highestBid) {
     return ('Top offer', (c) => AppPalette.of(c).bid);

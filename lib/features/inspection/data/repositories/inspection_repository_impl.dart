@@ -65,6 +65,19 @@ class InspectionRepositoryImpl implements InspectionRepository {
     return unit;
   });
 
+  @override
+  Future<Either<Failure, String>> requestReinspection({
+    required String listingId,
+    required String sellerId,
+    required String sellerName,
+  }) => _guard(
+    () => _remote.requestReinspection(
+      listingId: listingId,
+      sellerId: sellerId,
+      sellerName: sellerName,
+    ),
+  );
+
   /// Runs [action] and turns any exception into a Failure.
   static Future<Either<Failure, T>> _guard<T>(
     Future<T> Function() action,

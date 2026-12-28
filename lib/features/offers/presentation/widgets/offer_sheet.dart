@@ -104,6 +104,7 @@ class _OfferSheetState extends State<OfferSheet> {
                 listing: listing,
                 buyerId: widget.buyer.uid,
                 amount: value,
+                now: appClock.now(),
               );
         return Padding(
           padding: EdgeInsets.only(

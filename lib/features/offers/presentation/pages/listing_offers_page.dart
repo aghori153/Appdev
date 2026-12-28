@@ -10,6 +10,7 @@ import '../../../../core/widgets/error_view.dart';
 import '../../../../core/widgets/loading_view.dart';
 import '../../../auth/domain/entities/app_user.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
+import '../../../listings/domain/bidding_window.dart';
 import '../../../listings/domain/entities/listing.dart';
 import '../../../listings/presentation/cubit/listing_detail_cubit.dart';
 import '../../domain/entities/offer.dart';
@@ -122,6 +123,7 @@ class _OffersView extends StatelessWidget {
   ) {
     final theme = Theme.of(context);
     final isSeller = me != null && me.uid == listing.sellerId;
+    final canAccept = BiddingWindow.canAccept(listing, appClock.now());
     return ListView(
       padding: AppSpacing.screen,
       children: [
@@ -129,11 +131,22 @@ class _OffersView extends StatelessWidget {
         Text(
           listing.isLive
               ? 'Asking ${Formatters.pkr(listing.askingPrice)} · '
-                    '${offers.length} '
-                    '${offers.length == 1 ? 'offer' : 'offers'}'
+                    '${listing.offerCount} '
+                    '${listing.offerCount == 1 ? 'offer' : 'offers'} this window'
               : 'Sold',
           style: theme.textTheme.bodyMedium,
         ),
+        if (isSeller &&
+            BiddingWindow.phaseOf(listing, appClock.now()) ==
+                ListingPhase.deciding) ...[
+          AppSpacing.gapSm,
+          Text(
+            'Bidding has closed. Accept an offer by '
+            '${Formatters.dateTime(BiddingWindow.decideBy(listing))}.',
+            key: const Key('decide-by'),
+            style: theme.textTheme.bodySmall,
+          ),
+        ],
         AppSpacing.gapLg,
         if (offers.isEmpty)
           const EmptyView(
@@ -148,8 +161,9 @@ class _OffersView extends StatelessWidget {
             name: offer.buyerName,
             trailing:
                 isSeller &&
-                    listing.isLive &&
-                    offer.status == OfferStatus.pending
+                    canAccept &&
+                    offer.status == OfferStatus.pending &&
+                    offer.window == listing.windowNumber
                 ? FilledButton.tonal(
                     key: Key('accept-${offer.id}'),
                     style: AppTheme.compactButton,

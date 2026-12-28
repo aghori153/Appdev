@@ -26,6 +26,7 @@ class Offer extends Equatable {
     required this.amount,
     required this.createdAt,
     this.status = OfferStatus.pending,
+    this.window = 1,
   });
 
   final String id;
@@ -37,6 +38,10 @@ class Offer extends Equatable {
   final int amount;
   final OfferStatus status;
   final DateTime createdAt;
+
+  /// The bidding window it was made in. Offers from an earlier window
+  /// expired when the seller renewed.
+  final int window;
 
   /// "Ali K." from "Ali Khan": enough for other buyers to tell bidders
   /// apart without showing everyone's full name.
@@ -56,5 +61,6 @@ class Offer extends Equatable {
     amount,
     status,
     createdAt,
+    window,
   ];
 }

@@ -62,3 +62,19 @@ class ClaimInspection {
     inspectorName: inspectorName,
   );
 }
+
+class RequestReinspection {
+  const RequestReinspection(this._repository);
+
+  final InspectionRepository _repository;
+
+  Future<Either<Failure, String>> call({
+    required String listingId,
+    required String sellerId,
+    required String sellerName,
+  }) => _repository.requestReinspection(
+    listingId: listingId,
+    sellerId: sellerId,
+    sellerName: sellerName,
+  );
+}

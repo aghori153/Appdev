@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../../../core/utils/clock.dart';
 import '../../../listings/data/models/listing_model.dart';
+import '../../../listings/domain/bidding_window.dart';
 import '../../../listings/domain/entities/listing.dart';
 import '../../domain/entities/inspection_request.dart';
 import '../models/inspection_request_model.dart';
@@ -19,9 +21,13 @@ class InspectionRuleException implements Exception {
 /// Reads and writes `inspectionRequests`. Throws Firebase exceptions as-is;
 /// the repository turns them into Failures.
 class InspectionRemoteDataSource {
-  InspectionRemoteDataSource({required this._firestore});
+  InspectionRemoteDataSource({
+    required this._firestore,
+    this._clock = const Clock(),
+  });
 
   final FirebaseFirestore _firestore;
+  final Clock _clock;
 
   CollectionReference<Map<String, dynamic>> get _requests =>
       _firestore.collection('inspectionRequests');
@@ -134,6 +140,65 @@ class InspectionRemoteDataSource {
         'status': InspectionStatus.published.name,
       });
     return batch.commit();
+  }
+
+  /// After the free renewals, the car is inspected again: a new request,
+  /// filled in from the listing (car and current price) and from the old
+  /// request (address, phone, notes), and the old listing is withdrawn.
+  /// Both in one batch, so the car is never listed twice or not at all.
+  Future<String> requestReinspection({
+    required String listingId,
+    required String sellerId,
+    required String sellerName,
+  }) async {
+    final listingRef = _firestore.collection('listings').doc(listingId);
+    final listingSnap = await listingRef.get();
+    final data = listingSnap.data();
+    if (data == null) {
+      throw const InspectionRuleException('This car is no longer listed.');
+    }
+    final listing = ListingModel.fromMap(listingId, data);
+    if (listing.sellerId != sellerId) {
+      throw const InspectionRuleException(
+        'Only the seller can ask for a re-inspection.',
+      );
+    }
+    if (BiddingWindow.phaseOf(listing, _clock.now()) !=
+        ListingPhase.needsReinspection) {
+      throw const InspectionRuleException(
+        'A re-inspection is needed only after the free renewals are used.',
+      );
+    }
+    // The listing reuses its request's id, so the old request is found
+    // without a query. Demo cars have none: their contact details start
+    // empty and the inspector calls through the app.
+    final old = await get(listingId);
+    final car = CarDetails(
+      make: listing.make,
+      model: listing.model,
+      year: listing.year,
+      mileageKm: listing.mileageKm,
+      city: listing.city,
+      askingPrice: listing.askingPrice,
+      transmission: listing.transmission,
+      fuel: listing.fuel,
+      address: old?.car.address ?? '',
+      phone: old?.car.phone ?? '',
+      notes: old?.car.notes ?? '',
+    );
+    final newRef = _requests.doc();
+    final batch = _firestore.batch()
+      ..set(newRef, {
+        ...InspectionRequestModel.newRequest(
+          sellerId: sellerId,
+          sellerName: sellerName,
+          car: car,
+        ),
+        'reinspectionOf': listingId,
+      })
+      ..update(listingRef, {'status': ListingStatus.withdrawn.name});
+    await batch.commit();
+    return newRef.id;
   }
 
   static List<InspectionRequest> _toRequests(

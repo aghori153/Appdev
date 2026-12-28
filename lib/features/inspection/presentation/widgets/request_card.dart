@@ -14,6 +14,7 @@ class RequestCard extends StatelessWidget {
     this.statusText,
     this.details = const [],
     this.action,
+    this.footer,
     this.onTap,
   });
 
@@ -23,6 +24,10 @@ class RequestCard extends StatelessWidget {
   final String? statusText;
   final List<String> details;
   final Widget? action;
+
+  /// Full-width content under everything else (the listing's bidding
+  /// status, for a published car).
+  final Widget? footer;
   final VoidCallback? onTap;
 
   @override
@@ -71,6 +76,7 @@ class RequestCard extends StatelessWidget {
                 AppSpacing.gapMd,
                 Align(alignment: Alignment.centerRight, child: action),
               ],
+              if (footer != null) ...[AppSpacing.gapMd, footer!],
             ],
           ),
         ),

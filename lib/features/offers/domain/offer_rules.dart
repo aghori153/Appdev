@@ -1,4 +1,5 @@
 import '../../../core/utils/formatters.dart';
+import '../../listings/domain/bidding_window.dart';
 import '../../listings/domain/entities/listing.dart';
 
 /// The rules an offer must meet. Checked in the offer sheet as the buyer
@@ -30,8 +31,14 @@ abstract final class OfferRules {
     required Listing listing,
     required String buyerId,
     required int amount,
+    required DateTime now,
   }) {
-    if (!listing.isLive) return 'This car has already been sold.';
+    if (listing.status == ListingStatus.sold) {
+      return 'This car has already been sold.';
+    }
+    if (!BiddingWindow.takesOffers(listing, now)) {
+      return 'Bidding on this car has closed.';
+    }
     if (listing.sellerId == buyerId) {
       return "You can't make an offer on your own car.";
     }

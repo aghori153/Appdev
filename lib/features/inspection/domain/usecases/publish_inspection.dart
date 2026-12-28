@@ -3,6 +3,7 @@ import 'dart:collection';
 import 'package:fpdart/fpdart.dart';
 
 import '../../../../core/error/failures.dart';
+import '../../../listings/domain/bidding_window.dart';
 import '../../../listings/domain/entities/damage_hotspot.dart';
 import '../../../listings/domain/entities/listing.dart';
 import '../entities/inspection_capture.dart';
@@ -146,6 +147,7 @@ class PublishInspection {
   ) {
     String url(String path) => uploaded[InspectionCapture.keyOf(path)]!;
     final car = request.car;
+    final now = _clock();
     return Listing(
       id: request.listingId,
       sellerId: request.sellerId,
@@ -157,7 +159,9 @@ class PublishInspection {
       askingPrice: car.askingPrice,
       transmission: car.transmission,
       fuel: car.fuel,
-      publishedAt: _clock(),
+      publishedAt: now,
+      // The first bidding window opens the moment the car goes live.
+      windowEndsAt: now.add(BiddingWindow.length),
       exteriorFrames: [for (final p in capture.exterior) url(p)],
       interiorFrames: [for (final p in capture.interior) url(p)],
       interiorPhotos: [

@@ -8,7 +8,10 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/empty_view.dart';
 import '../../../../core/widgets/error_view.dart';
 import '../../../../core/widgets/loading_view.dart';
+import '../../../auth/domain/entities/app_user.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
+import '../../../listings/presentation/cubit/listing_detail_cubit.dart';
+import '../../../listings/presentation/seller/seller_window_actions.dart';
 import '../../domain/entities/inspection_request.dart';
 import '../../domain/usecases/inspection_usecases.dart';
 import '../cubit/requests_cubit.dart';
@@ -90,6 +93,8 @@ class _MemberRequestCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final published = request.status == InspectionStatus.published;
+    final auth = context.watch<AuthCubit>().state;
+    final me = auth is Authenticated ? auth.user : null;
     return RequestCard(
       key: Key('request-${request.id}'),
       request: request,
@@ -103,9 +108,39 @@ class _MemberRequestCard extends StatelessWidget {
           InspectionStatus.published => 'Buyers can see your car. Tap to view.',
         },
       ],
+      // A live car shows where its bidding stands and what to do next:
+      // this is where the seller is asked to renew.
+      footer: published && me != null
+          ? _BiddingStatus(listingId: request.listingId, seller: me)
+          : null,
       onTap: published
           ? () => context.push(AppRoutes.listing(request.listingId))
           : null,
+    );
+  }
+}
+
+class _BiddingStatus extends StatelessWidget {
+  const _BiddingStatus({required this.listingId, required this.seller});
+
+  final String listingId;
+  final AppUser seller;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => sl<ListingDetailCubit>()..watch(listingId),
+      child: BlocBuilder<ListingDetailCubit, ListingDetailState>(
+        builder: (context, state) => switch (state) {
+          ListingDetailLoaded(:final listing) => SellerWindowStatus(
+            listing: listing,
+            seller: seller,
+            onSeeOffers: () =>
+                context.push(AppRoutes.listingOffers(listing.id)),
+          ),
+          _ => const SizedBox.shrink(),
+        },
+      ),
     );
   }
 }

@@ -38,4 +38,12 @@ abstract interface class InspectionRepository {
     required String requestId,
     required Listing listing,
   });
+
+  /// After the free renewals: asks for a new inspection of the same car and
+  /// takes the old listing off BidCar. Returns the new request's id.
+  Future<Either<Failure, String>> requestReinspection({
+    required String listingId,
+    required String sellerId,
+    required String sellerName,
+  });
 }

@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../../../core/utils/clock.dart';
 import '../../../listings/data/models/listing_model.dart';
+import '../../../listings/domain/bidding_window.dart';
 import '../../../listings/domain/entities/listing.dart';
 import '../../domain/entities/offer.dart';
 import '../../domain/offer_rules.dart';
@@ -19,9 +21,16 @@ class OfferRuleException implements Exception {
 /// the listing keeps a copy of the top offer (`highestBid`, `topBidderId`,
 /// `offerCount`) so search cards don't have to read every offer.
 class OffersRemoteDataSource {
-  OffersRemoteDataSource({required this._firestore});
+  OffersRemoteDataSource({
+    required this._firestore,
+    this._clock = const Clock(),
+  });
 
   final FirebaseFirestore _firestore;
+
+  /// The phone's clock. In M10 the security rules check the same deadlines
+  /// against the server's clock, which a user can't change.
+  final Clock _clock;
 
   DocumentReference<Map<String, dynamic>> _listing(String id) =>
       _firestore.collection('listings').doc(id);
@@ -55,6 +64,7 @@ class OffersRemoteDataSource {
         listing: listing,
         buyerId: buyerId,
         amount: amount,
+        now: _clock.now(),
       );
       if (problem != null) throw OfferRuleException(problem);
 
@@ -65,6 +75,7 @@ class OffersRemoteDataSource {
           'amount': amount,
           'status': OfferStatus.pending.name,
           'createdAt': FieldValue.serverTimestamp(),
+          'window': listing.windowNumber,
         })
         ..update(listingRef, {
           'highestBid': amount,
@@ -80,7 +91,8 @@ class OffersRemoteDataSource {
         buyerId: buyerId,
         buyerName: buyerName,
         amount: amount,
-        createdAt: DateTime.now(),
+        createdAt: _clock.now(),
+        window: listing.windowNumber,
       );
     });
   }
@@ -131,13 +143,26 @@ class OffersRemoteDataSource {
       if (listing.sellerId != sellerId) {
         throw const OfferRuleException('Only the seller can accept an offer.');
       }
-      if (listing.status != ListingStatus.live) {
-        throw const OfferRuleException('This car has already been sold.');
+      if (!BiddingWindow.canAccept(listing, _clock.now())) {
+        throw OfferRuleException(switch (BiddingWindow.phaseOf(
+          listing,
+          _clock.now(),
+        )) {
+          ListingPhase.sold => 'This car has already been sold.',
+          _ =>
+            'The 48 hours to accept an offer have passed. Renew '
+                'bidding to take new offers.',
+        });
       }
       if (offerData == null) {
         throw const OfferRuleException('That offer no longer exists.');
       }
       final offer = _offer(listingId, offerSnap.id, offerData);
+      if (offer.window != listing.windowNumber) {
+        throw const OfferRuleException(
+          'That offer expired when bidding was renewed.',
+        );
+      }
 
       tx
         ..update(listingRef, {
@@ -162,6 +187,7 @@ class OffersRemoteDataSource {
       'amount': offer.amount,
       'status': offer.status.name,
       'createdAt': Timestamp.fromDate(offer.createdAt),
+      'window': offer.window,
     });
   }
 
@@ -173,6 +199,7 @@ class OffersRemoteDataSource {
       buyerName: map['buyerName'] as String? ?? '',
       amount: (map['amount'] as num?)?.toInt() ?? 0,
       status: OfferStatus.fromName(map['status'] as String?),
+      window: (map['window'] as num?)?.toInt() ?? 1,
       createdAt: switch (map['createdAt']) {
         final Timestamp t => t.toDate(),
         _ => DateTime.now(), // Server time not set yet (local echo).
