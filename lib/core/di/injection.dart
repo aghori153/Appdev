@@ -11,6 +11,12 @@ import '../../features/auth/domain/usecases/session_usecases.dart';
 import '../../features/auth/domain/usecases/sign_in.dart';
 import '../../features/auth/domain/usecases/sign_up.dart';
 import '../../features/auth/presentation/cubit/auth_cubit.dart';
+import '../../features/bidding/data/datasources/bidding_remote_data_source.dart';
+import '../../features/bidding/data/repositories/bidding_repository_impl.dart';
+import '../../features/bidding/domain/repositories/bidding_repository.dart';
+import '../../features/bidding/domain/usecases/bidding_usecases.dart';
+import '../../features/bidding/presentation/cubit/bidding_cubits.dart';
+import '../../features/bidding/presentation/cubit/group_builder_cubit.dart';
 import '../../features/inspection/data/datasources/inspection_remote_data_source.dart';
 import '../../features/inspection/data/repositories/inspection_repository_impl.dart';
 import '../../features/inspection/data/services/file_capture_draft_store.dart';
@@ -73,6 +79,7 @@ Future<void> configureDependencies() async {
   _registerListings();
   _registerInspection();
   _registerOffers();
+  _registerBidding();
 }
 
 void _registerAuth() {
@@ -168,6 +175,50 @@ void _registerOffers() {
     ..registerFactory(() => OffersCubit(watchOffers: sl()))
     ..registerFactory(() => PlaceOfferCubit(placeOffer: sl()))
     ..registerFactory(() => AcceptOfferCubit(acceptOffer: sl()));
+}
+
+void _registerBidding() {
+  sl
+    ..registerLazySingleton(
+      () => BiddingRemoteDataSource(firestore: sl(), offers: sl(), clock: sl()),
+    )
+    ..registerLazySingleton<BiddingRepository>(
+      () => BiddingRepositoryImpl(sl()),
+    )
+    ..registerLazySingleton(() => WatchWallet(sl()))
+    ..registerLazySingleton(() => TopUpWallet(sl()))
+    ..registerLazySingleton(() => WatchBids(sl()))
+    ..registerLazySingleton(() => CreateBid(sl()))
+    ..registerLazySingleton(() => AddToGroup(sl()))
+    ..registerLazySingleton(() => ChooseTake(sl()))
+    ..registerLazySingleton(() => ChooseKeepWaiting(sl()))
+    ..registerLazySingleton(() => SettleBid(sl()))
+    ..registerLazySingleton(() => CompletePurchase(sl()))
+    ..registerLazySingleton(() => BackOut(sl()))
+    ..registerLazySingleton(() => WatchActivity(sl()))
+    ..registerLazySingleton(() => MarkActivityRead(sl()))
+    ..registerLazySingleton(() => MarkAllActivityRead(sl()))
+    ..registerFactory(
+      () => MyBidsCubit(
+        watchWallet: sl(),
+        watchBids: sl(),
+        topUpWallet: sl(),
+        createBid: sl(),
+        addToGroup: sl(),
+        chooseTake: sl(),
+        chooseKeepWaiting: sl(),
+        settleBid: sl(),
+        completePurchase: sl(),
+        backOut: sl(),
+      ),
+    )
+    ..registerFactory(
+      () =>
+          ActivityCubit(watchActivity: sl(), markRead: sl(), markAllRead: sl()),
+    )
+    ..registerFactory(
+      () => GroupBuilderCubit(watchLiveListings: sl(), clock: sl()),
+    );
 }
 
 /// Clears every registration. Used by tests between runs.
