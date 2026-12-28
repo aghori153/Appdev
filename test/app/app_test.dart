@@ -5,6 +5,8 @@ import 'package:bidcar/core/di/injection.dart';
 import 'package:bidcar/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:bidcar/features/auth/presentation/pages/login_page.dart';
 import 'package:bidcar/features/auth/presentation/pages/splash_page.dart';
+import 'package:bidcar/features/inspection/domain/usecases/inspection_usecases.dart';
+import 'package:bidcar/features/inspection/presentation/cubit/request_actions_cubits.dart';
 import 'package:bidcar/features/listings/domain/usecases/listing_usecases.dart';
 import 'package:bidcar/features/listings/presentation/bloc/listings_bloc.dart';
 import 'package:flutter/material.dart';
@@ -46,6 +48,19 @@ void main() {
     sl.registerFactory(
       () => ListingsBloc(watchLiveListings: WatchLiveListings(repository)),
     );
+
+    // My listings and the inspector queue: no requests yet.
+    final inspections = MockInspectionRepository();
+    when(() => inspections.watchMyRequests(any()))
+        .thenAnswer((_) => Stream.value(const Right([])));
+    when(inspections.watchQueue)
+        .thenAnswer((_) => Stream.value(const Right([])));
+    sl
+      ..registerSingleton(WatchMyRequests(inspections))
+      ..registerSingleton(WatchInspectionQueue(inspections))
+      ..registerFactory(
+        () => ClaimCubit(claimInspection: ClaimInspection(inspections)),
+      );
   });
   tearDown(sl.reset);
 

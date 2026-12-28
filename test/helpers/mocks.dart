@@ -1,12 +1,15 @@
 import 'package:bidcar/features/auth/domain/entities/app_user.dart';
 import 'package:bidcar/features/auth/domain/entities/user_role.dart';
 import 'package:bidcar/features/auth/domain/repositories/auth_repository.dart';
+import 'package:bidcar/features/inspection/domain/repositories/inspection_repository.dart';
 import 'package:bidcar/features/listings/domain/repositories/listings_repository.dart';
 import 'package:mocktail/mocktail.dart';
 
 class MockAuthRepository extends Mock implements AuthRepository {}
 
 class MockListingsRepository extends Mock implements ListingsRepository {}
+
+class MockInspectionRepository extends Mock implements InspectionRepository {}
 
 /// Sample users for tests.
 abstract final class TestUsers {
