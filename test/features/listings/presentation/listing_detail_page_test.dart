@@ -21,6 +21,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../helpers/bidding_fakes.dart';
 import '../../../helpers/mock_cubits.dart';
 import '../../../helpers/mocks.dart';
 
@@ -44,6 +45,13 @@ void main() {
     sl
       ..registerFactory(() => OffersCubit(watchOffers: WatchOffers(offers)))
       ..registerFactory(() => PlaceOfferCubit(placeOffer: PlaceOffer(offers)));
+    // The member already bids on the Civic on its own, so the offer sheet
+    // goes straight to the amount.
+    registerBidding(
+      bids: [
+        testBid(listingIds: [civic.id]),
+      ],
+    );
   });
 
   tearDown(() async {

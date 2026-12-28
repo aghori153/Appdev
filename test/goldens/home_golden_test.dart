@@ -1,10 +1,13 @@
 import 'package:alchemist/alchemist.dart';
 import 'package:bidcar/app/home/home_page.dart';
+import 'package:bidcar/core/di/injection.dart';
 import 'package:bidcar/core/theme/app_theme.dart';
 import 'package:bidcar/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/bidding_fakes.dart';
 import '../helpers/mock_cubits.dart';
 import '../helpers/mocks.dart';
 
@@ -28,6 +31,9 @@ Widget _home(ThemeData theme) {
 }
 
 void main() {
+  setUp(registerBidding);
+  tearDown(sl.reset);
+
   goldenTest(
     'home screen',
     fileName: 'home',

@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 
+import '../../helpers/bidding_fakes.dart';
 import '../../helpers/test_listings.dart';
 
 void main() {
@@ -149,13 +150,16 @@ void main() {
     Future<Map<String, dynamic>> listingDoc() async =>
         (await firestore.collection('listings').doc('l1').get()).data()!;
 
-    Future<Either<Failure, Offer>> offer(String buyer, int amount) =>
-        repository.placeOffer(
-          listingId: 'l1',
-          buyerId: buyer,
-          buyerName: 'Buyer $buyer',
-          amount: amount,
-        );
+    // Each buyer bids on the car alone (a single bid with its deposit).
+    Future<Either<Failure, Offer>> offer(String buyer, int amount) async {
+      await seedBid(firestore, buyerId: buyer, listingIds: ['l1']);
+      return repository.placeOffer(
+        listingId: 'l1',
+        buyerId: buyer,
+        buyerName: 'Buyer $buyer',
+        amount: amount,
+      );
+    }
 
     test('an offer is saved and becomes the top offer', () async {
       final result = await offer('b1', 4200000);
@@ -190,7 +194,18 @@ void main() {
       expect((await listingDoc())['offerCount'], 3);
     });
 
+    test('an offer needs a bid on the car first', () async {
+      final result = await repository.placeOffer(
+        listingId: 'l1',
+        buyerId: 'no-bid',
+        buyerName: 'B',
+        amount: 4000000,
+      );
+      expect(result.getLeft().toNullable()?.message, contains('how to bid'));
+    });
+
     test('an offer on a missing listing is refused', () async {
+      await seedBid(firestore, buyerId: 'b1', listingIds: ['nope']);
       final result = await repository.placeOffer(
         listingId: 'nope',
         buyerId: 'b1',

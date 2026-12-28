@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../helpers/bidding_fakes.dart';
 import '../helpers/mock_cubits.dart';
 import '../helpers/mocks.dart';
 
@@ -61,6 +62,8 @@ void main() {
       ..registerFactory(
         () => ClaimCubit(claimInspection: ClaimInspection(inspections)),
       );
+    // The Activity bell on the home bar.
+    registerBidding();
   });
   tearDown(sl.reset);
 

@@ -13,6 +13,7 @@ import 'package:bidcar/features/offers/domain/entities/offer.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../helpers/bidding_fakes.dart';
 import '../../../helpers/inspection_fakes.dart';
 import '../../../helpers/test_listings.dart';
 
@@ -48,7 +49,8 @@ void main() {
     );
   });
 
-  Future<void> seed({int window = 1, int? bid, String? topBidder}) {
+  Future<void> seed({int window = 1, int? bid, String? topBidder}) async {
+    await seedBid(firestore, buyerId: 'b1', listingIds: ['l1']);
     return ListingsRemoteDataSource(firestore: firestore).put(
       testListing(
         id: 'l1',
