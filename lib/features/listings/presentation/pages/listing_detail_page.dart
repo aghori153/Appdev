@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../app/router/app_routes.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -9,6 +11,11 @@ import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/empty_view.dart';
 import '../../../../core/widgets/error_view.dart';
 import '../../../../core/widgets/loading_view.dart';
+import '../../../auth/domain/entities/app_user.dart';
+import '../../../auth/presentation/cubit/auth_cubit.dart';
+import '../../../offers/presentation/cubit/offers_cubits.dart';
+import '../../../offers/presentation/widgets/offer_history.dart';
+import '../../../offers/presentation/widgets/offer_sheet.dart';
 import '../../domain/entities/damage_hotspot.dart';
 import '../../domain/entities/listing.dart';
 import '../cubit/listing_detail_cubit.dart';
@@ -80,39 +87,78 @@ class _DetailView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(listing.title),
-          actions: [FavouriteButton(listingId: listing.id)],
-          bottom: const TabBar(
-            tabs: [
-              Tab(key: Key('tab-360'), text: '360°'),
-              Tab(key: Key('tab-photos'), text: 'Photos'),
-            ],
+    final auth = context.watch<AuthCubit>().state;
+    final me = auth is Authenticated ? auth.user : null;
+    return BlocProvider(
+      // Not lazy: start listening now, not when the offer list is first
+      // scrolled into view.
+      lazy: false,
+      create: (_) => sl<OffersCubit>()..watch(listing.id),
+      child: BlocListener<ListingDetailCubit, ListingDetailState>(
+        // Only when this buyer held the top offer and now someone else does.
+        listenWhen: (previous, current) =>
+            me != null &&
+            previous is ListingDetailLoaded &&
+            current is ListingDetailLoaded &&
+            previous.listing.topBidderId == me.uid &&
+            current.listing.topBidderId != me.uid &&
+            current.listing.isLive,
+        listener: (context, state) {
+          final top = (state as ListingDetailLoaded).listing.highestBid;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              key: const Key('outbid-notice'),
+              content: Text(
+                "You've been outbid. The top offer is now "
+                '${Formatters.pkr(top ?? 0)}.',
+              ),
+            ),
+          );
+        },
+        child: DefaultTabController(
+          length: 2,
+          child: Scaffold(
+            appBar: AppBar(
+              title: Text(listing.title),
+              actions: [FavouriteButton(listingId: listing.id)],
+              bottom: const TabBar(
+                tabs: [
+                  Tab(key: Key('tab-360'), text: '360°'),
+                  Tab(key: Key('tab-photos'), text: 'Photos'),
+                ],
+              ),
+            ),
+            // Swiping between tabs is off: a sideways drag must turn the
+            // car, not switch tabs. Tap the tab bar to switch instead.
+            body: TabBarView(
+              physics: const NeverScrollableScrollPhysics(),
+              children: [
+                _OverviewTab(
+                  listing: listing,
+                  preloadSpin: preloadSpin,
+                  myId: me?.uid,
+                ),
+                _PhotosTab(listing: listing),
+              ],
+            ),
+            bottomNavigationBar: _OfferBar(listing: listing, me: me),
           ),
         ),
-        // Swiping between tabs is off: a sideways drag must turn the car,
-        // not switch tabs. Tap the tab bar to switch instead.
-        body: TabBarView(
-          physics: const NeverScrollableScrollPhysics(),
-          children: [
-            _OverviewTab(listing: listing, preloadSpin: preloadSpin),
-            _PhotosTab(listing: listing),
-          ],
-        ),
-        bottomNavigationBar: _OfferBar(listing: listing),
       ),
     );
   }
 }
 
 class _OverviewTab extends StatelessWidget {
-  const _OverviewTab({required this.listing, required this.preloadSpin});
+  const _OverviewTab({
+    required this.listing,
+    required this.preloadSpin,
+    required this.myId,
+  });
 
   final Listing listing;
   final bool preloadSpin;
+  final String? myId;
 
   @override
   Widget build(BuildContext context) {
@@ -146,6 +192,8 @@ class _OverviewTab extends StatelessWidget {
         ),
         AppSpacing.gapXl,
         _InspectionReport(listing: l),
+        AppSpacing.gapXl,
+        OfferHistory(listing: l, myId: myId),
       ],
     );
   }
@@ -362,15 +410,46 @@ class _PhotoTile extends StatelessWidget {
 /// Price and the live top offer, pinned to the bottom. Offers arrive with
 /// the offers feature; the button is disabled until then.
 class _OfferBar extends StatelessWidget {
-  const _OfferBar({required this.listing});
+  const _OfferBar({required this.listing, required this.me});
 
   final Listing listing;
+  final AppUser? me;
+
+  Future<void> _makeOffer(BuildContext context) async {
+    final buyer = me;
+    if (buyer == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final offer = await showOfferSheet(context, buyer: buyer);
+    if (offer == null) return;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          'Your offer of ${Formatters.pkr(offer.amount)} is the top offer.',
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = AppPalette.of(context);
     final bid = listing.highestBid;
+    final mine = me != null && me!.uid == listing.sellerId;
+    final leading = me != null && listing.topBidderId == me!.uid;
+    final sold = !listing.isLive;
+
+    final caption = sold
+        ? 'Sold'
+        : bid == null
+        ? 'Asking price'
+        : leading
+        ? 'Your offer leads'
+        : 'Top offer';
+    final countText =
+        '${listing.offerCount} '
+        '${listing.offerCount == 1 ? 'offer' : 'offers'}'
+        '${sold ? '' : ' so far'}';
 
     return SafeArea(
       child: Container(
@@ -394,34 +473,50 @@ class _OfferBar extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    bid == null ? 'Asking price' : 'Top offer',
+                    caption,
+                    key: const Key('detail-price-caption'),
                     style: theme.textTheme.labelSmall,
                   ),
                   Text(
                     Formatters.pkrShort(bid ?? listing.askingPrice),
                     key: const Key('detail-price'),
                     style: AppTypography.price.copyWith(
-                      color: bid == null
+                      color: bid == null || sold
                           ? theme.colorScheme.onSurface
                           : palette.bid,
                     ),
                   ),
                   if (bid != null)
-                    Text(
-                      '${listing.offerCount} '
-                      '${listing.offerCount == 1 ? 'offer' : 'offers'} so far',
-                      style: theme.textTheme.bodySmall,
-                    ),
+                    Text(countText, style: theme.textTheme.bodySmall),
                 ],
               ),
             ),
-            const SizedBox(
+            SizedBox(
               width: 160,
-              child: FilledButton(
-                key: Key('make-offer'),
-                onPressed: null,
-                child: Text('Make an offer'),
-              ),
+              child: mine
+                  ? FilledButton.tonal(
+                      key: const Key('see-offers'),
+                      onPressed: () =>
+                          context.push(AppRoutes.listingOffers(listing.id)),
+                      child: Text(
+                        listing.offerCount == 0
+                            ? 'Offers'
+                            : 'See offers (${listing.offerCount})',
+                      ),
+                    )
+                  : FilledButton(
+                      key: const Key('make-offer'),
+                      onPressed: sold || me == null
+                          ? null
+                          : () => _makeOffer(context),
+                      child: Text(
+                        sold
+                            ? 'Sold'
+                            : leading
+                            ? 'Raise offer'
+                            : 'Make an offer',
+                      ),
+                    ),
             ),
           ],
         ),

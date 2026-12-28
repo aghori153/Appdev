@@ -8,7 +8,8 @@ import '../../domain/entities/listing.dart';
 /// Document shape:
 /// ```
 /// make, model, year, mileageKm, city, askingPrice, transmission, fuel,
-/// sellerId, status ('live' | 'sold'), highestBid, offerCount, publishedAt,
+/// sellerId, status ('live' | 'sold'), highestBid, offerCount, topBidderId,
+/// acceptedOfferId, publishedAt,
 /// exteriorFrames: [url], interiorFrames: [url],
 /// interiorPhotos: [{url, label}],
 /// hotspots: [{id, view, frame, x, y, title, note, severity, closeUpUrl}]
@@ -29,6 +30,8 @@ abstract final class ListingModel {
       status: ListingStatus.fromName(map['status'] as String?),
       highestBid: (map['highestBid'] as num?)?.toInt(),
       offerCount: (map['offerCount'] as num?)?.toInt() ?? 0,
+      topBidderId: map['topBidderId'] as String?,
+      acceptedOfferId: map['acceptedOfferId'] as String?,
       publishedAt: _date(map['publishedAt']),
       exteriorFrames: _strings(map['exteriorFrames']),
       interiorFrames: _strings(map['interiorFrames']),
@@ -57,6 +60,8 @@ abstract final class ListingModel {
     'status': l.status.name,
     'highestBid': l.highestBid,
     'offerCount': l.offerCount,
+    'topBidderId': l.topBidderId,
+    'acceptedOfferId': l.acceptedOfferId,
     'publishedAt': Timestamp.fromDate(l.publishedAt),
     'exteriorFrames': l.exteriorFrames,
     'interiorFrames': l.interiorFrames,

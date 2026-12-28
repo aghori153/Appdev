@@ -133,6 +133,7 @@ abstract final class DemoListings {
       fuel: 'Petrol',
       highestBid: highestBid,
       offerCount: offers,
+      topBidderId: highestBid == null ? null : demoBuyerId(0),
       publishedAt: DateTime(2026, 12, 15).subtract(Duration(days: daysAgo)),
       exteriorFrames: _exterior(colour),
       interiorFrames: _interiorSpin,
@@ -233,4 +234,32 @@ abstract final class DemoListings {
       hotspots: [_rearDoor('black')],
     ),
   ];
+
+  /// Demo buyers who made the bundled offers. None of them is a real
+  /// account, so a member testing the app can outbid them.
+  static const _buyers = [
+    'Hamza Siddiqui',
+    'Ayesha Raza',
+    'Usman Tariq',
+    'Sana Malik',
+  ];
+
+  static String demoBuyerId(int i) => 'demo-buyer-$i';
+
+  /// The offers behind a demo listing's top offer: the top one first, each
+  /// earlier offer Rs 50,000 lower, a day apart.
+  static List<({String buyerId, String buyerName, int amount, DateTime at})>
+  offersFor(Listing listing) {
+    final top = listing.highestBid;
+    if (top == null) return const [];
+    return [
+      for (var i = 0; i < listing.offerCount; i++)
+        (
+          buyerId: demoBuyerId(i),
+          buyerName: _buyers[i % _buyers.length],
+          amount: top - i * 50000,
+          at: DateTime(2026, 12, 20).subtract(Duration(days: i)),
+        ),
+    ];
+  }
 }

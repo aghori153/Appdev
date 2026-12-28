@@ -50,6 +50,8 @@ class Listing extends Equatable {
     this.status = ListingStatus.live,
     this.highestBid,
     this.offerCount = 0,
+    this.topBidderId,
+    this.acceptedOfferId,
   });
 
   final String id;
@@ -82,6 +84,13 @@ class Listing extends Equatable {
   /// Current top offer in rupees, or null before the first offer.
   final int? highestBid;
   final int offerCount;
+
+  /// Who made the current top offer, so a buyer can be told they've been
+  /// outbid without reading every offer.
+  final String? topBidderId;
+
+  /// The offer the seller accepted, once the car is sold.
+  final String? acceptedOfferId;
   final DateTime publishedAt;
 
   String get title => '$year $make $model';
@@ -90,6 +99,8 @@ class Listing extends Equatable {
   String get coverImage => exteriorFrames.first;
 
   bool get hasInteriorSpin => interiorFrames.isNotEmpty;
+
+  bool get isLive => status == ListingStatus.live;
 
   /// The price buyers compete against: the top offer if there is one.
   int get currentPrice => highestBid ?? askingPrice;
@@ -160,6 +171,8 @@ class Listing extends Equatable {
     status,
     highestBid,
     offerCount,
+    topBidderId,
+    acceptedOfferId,
     publishedAt,
   ];
 }

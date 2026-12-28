@@ -6,6 +6,7 @@ abstract final class Formatters {
   // South Asian grouping: 42,50,000 rather than 4,250,000.
   static final _grouped = NumberFormat.decimalPattern('en_IN');
   static final _date = DateFormat('d MMM yyyy');
+  static final _dateTime = DateFormat('d MMM, h:mm a');
 
   static const _lakh = 100000;
   static const _crore = 10000000;
@@ -26,6 +27,9 @@ abstract final class Formatters {
 
   /// Date: `9 Dec 2026`.
   static String date(DateTime value) => _date.format(value);
+
+  /// "28 Dec, 5:40 PM": for offers, where the time matters.
+  static String dateTime(DateTime value) => _dateTime.format(value);
 
   /// Up to two decimals, without trailing zeros: 42.50 -> 42.5, 1.00 -> 1.
   static String _trim(double value) {
