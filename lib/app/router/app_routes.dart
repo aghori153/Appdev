@@ -28,6 +28,15 @@ abstract final class AppRoutes {
   /// The 360° viewer with the bundled demo car.
   static const spinPreview = '/spin-preview';
 
+  /// The buyer's wallet, bids and choices.
+  static const myOffers = '/my-offers';
+
+  /// Building a group of 2 or 3 cars. Takes the starting car as `?car=`.
+  static const newGroup = '/my-offers/new-group';
+
+  /// Notes about offers, wins and deposits.
+  static const activity = '/activity';
+
   /// Routes a signed-out user may see.
   static const public = {login, signUp};
 }

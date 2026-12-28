@@ -6,6 +6,9 @@ import '../../features/auth/presentation/cubit/auth_cubit.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
 import '../../features/auth/presentation/pages/sign_up_page.dart';
 import '../../features/auth/presentation/pages/splash_page.dart';
+import '../../features/bidding/presentation/pages/activity_page.dart';
+import '../../features/bidding/presentation/pages/group_builder_page.dart';
+import '../../features/bidding/presentation/pages/my_offers_page.dart';
 import '../../features/inspection/presentation/pages/inspection_capture_page.dart';
 import '../../features/inspection/presentation/pages/my_listings_page.dart';
 import '../../features/inspection/presentation/pages/request_inspection_page.dart';
@@ -73,6 +76,22 @@ GoRouter buildRouter(AuthCubit authCubit, {String? initialLocation}) {
             builder: (context, state) => const RequestInspectionPage(),
           ),
         ],
+      ),
+      GoRoute(
+        path: AppRoutes.myOffers,
+        builder: (context, state) => const MyOffersPage(),
+        routes: [
+          GoRoute(
+            path: 'new-group',
+            builder: (context, state) => GroupBuilderPage(
+              startId: state.uri.queryParameters['car'] ?? '',
+            ),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: AppRoutes.activity,
+        builder: (context, state) => const ActivityPage(),
       ),
       GoRoute(
         path: '/inspect/:id',
