@@ -31,16 +31,22 @@ import '../../features/listings/domain/usecases/listing_usecases.dart';
 import '../../features/listings/presentation/bloc/listings_bloc.dart';
 import '../../features/listings/presentation/cubit/favourites_cubit.dart';
 import '../../features/listings/presentation/cubit/listing_detail_cubit.dart';
+import '../../features/listings/presentation/seller/seller_actions_cubit.dart';
 import '../../features/offers/data/datasources/offers_remote_data_source.dart';
 import '../../features/offers/data/repositories/offers_repository_impl.dart';
 import '../../features/offers/domain/repositories/offers_repository.dart';
 import '../../features/offers/domain/usecases/offer_usecases.dart';
 import '../../features/offers/presentation/cubit/offers_cubits.dart';
 import '../supabase/supabase_config.dart';
+import '../utils/clock.dart';
 
 /// Service locator. Each layer gets its dependencies from here, so tests can
 /// swap a real repository for a mock with one `sl.registerSingleton` call.
 final sl = GetIt.instance;
+
+/// The app's clock: the registered one (a fixed time in tests), or the
+/// real time when nothing is registered.
+Clock get appClock => sl.isRegistered<Clock>() ? sl<Clock>() : const Clock();
 
 /// Registers everything the app needs. Called once from `main`, after
 /// Firebase is initialised. Order: external clients, then data sources,
@@ -48,6 +54,7 @@ final sl = GetIt.instance;
 Future<void> configureDependencies() async {
   // External
   sl
+    ..registerLazySingleton<Clock>(Clock.new)
     ..registerLazySingleton<http.Client>(http.Client.new)
     ..registerLazySingleton<FirebaseAuth>(() => FirebaseAuth.instance)
     ..registerLazySingleton<FirebaseFirestore>(() => FirebaseFirestore.instance)
@@ -92,7 +99,9 @@ void _registerAuth() {
 
 void _registerListings() {
   sl
-    ..registerLazySingleton(() => ListingsRemoteDataSource(firestore: sl()))
+    ..registerLazySingleton(
+      () => ListingsRemoteDataSource(firestore: sl(), clock: sl()),
+    )
     ..registerLazySingleton<ListingsRepository>(
       () => ListingsRepositoryImpl(sl()),
     )
@@ -100,9 +109,10 @@ void _registerListings() {
     ..registerLazySingleton(() => WatchListing(sl()))
     ..registerLazySingleton(() => WatchFavouriteIds(sl()))
     ..registerLazySingleton(() => ToggleFavourite(sl()))
+    ..registerLazySingleton(() => RenewBidding(sl()))
     // A new Bloc/Cubit per screen (factory): each search or detail screen
     // gets its own state and closes it when the screen goes away.
-    ..registerFactory(() => ListingsBloc(watchLiveListings: sl()))
+    ..registerFactory(() => ListingsBloc(watchLiveListings: sl(), clock: sl()))
     ..registerFactory(() => ListingDetailCubit(watchListing: sl()))
     // Favourites are app-wide: one cubit, started when a member logs in.
     ..registerLazySingleton(
@@ -112,7 +122,9 @@ void _registerListings() {
 
 void _registerInspection() {
   sl
-    ..registerLazySingleton(() => InspectionRemoteDataSource(firestore: sl()))
+    ..registerLazySingleton(
+      () => InspectionRemoteDataSource(firestore: sl(), clock: sl()),
+    )
     ..registerLazySingleton<InspectionRepository>(
       () => InspectionRepositoryImpl(sl()),
     )
@@ -126,6 +138,10 @@ void _registerInspection() {
     ..registerLazySingleton(() => WatchInspectionQueue(sl()))
     ..registerLazySingleton(() => GetInspectionRequest(sl()))
     ..registerLazySingleton(() => ClaimInspection(sl()))
+    ..registerLazySingleton(() => RequestReinspection(sl()))
+    ..registerFactory(
+      () => SellerActionsCubit(renewBidding: sl(), requestReinspection: sl()),
+    )
     ..registerLazySingleton(
       () =>
           PublishInspection(storage: sl(), compressor: sl(), repository: sl()),
@@ -142,7 +158,9 @@ void _registerInspection() {
 
 void _registerOffers() {
   sl
-    ..registerLazySingleton(() => OffersRemoteDataSource(firestore: sl()))
+    ..registerLazySingleton(
+      () => OffersRemoteDataSource(firestore: sl(), clock: sl()),
+    )
     ..registerLazySingleton<OffersRepository>(() => OffersRepositoryImpl(sl()))
     ..registerLazySingleton(() => PlaceOffer(sl()))
     ..registerLazySingleton(() => WatchOffers(sl()))

@@ -28,6 +28,20 @@ abstract final class Formatters {
   /// Date: `9 Dec 2026`.
   static String date(DateTime value) => _date.format(value);
 
+  /// "6d 4h left", "3h 20m left", "12m left": how long a bidding window
+  /// has to go. Rounded up to the minute, so it never says "0m" while
+  /// there's still time.
+  static String timeLeft(Duration remaining) {
+    if (remaining <= Duration.zero) return 'Closed';
+    final minutes = (remaining.inSeconds / 60).ceil();
+    final days = minutes ~/ (24 * 60);
+    final hours = (minutes % (24 * 60)) ~/ 60;
+    final mins = minutes % 60;
+    if (days > 0) return '${days}d ${hours}h left';
+    if (hours > 0) return '${hours}h ${mins}m left';
+    return '${mins}m left';
+  }
+
   /// "28 Dec, 5:40 PM": for offers, where the time matters.
   static String dateTime(DateTime value) => _dateTime.format(value);
 

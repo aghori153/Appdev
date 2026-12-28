@@ -119,6 +119,8 @@ abstract final class DemoListings {
     int? highestBid,
     int offers = 0,
     List<DamageHotspot> hotspots = const [],
+    Duration endsIn = const Duration(days: 4),
+    int? previousPrice,
   }) {
     return Listing(
       id: id,
@@ -134,6 +136,10 @@ abstract final class DemoListings {
       highestBid: highestBid,
       offerCount: offers,
       topBidderId: highestBid == null ? null : demoBuyerId(0),
+      // Windows are set from the moment the demo is loaded, so the demo
+      // cars are always open for bidding.
+      windowEndsAt: DateTime.now().add(endsIn),
+      previousAskingPrice: previousPrice,
       publishedAt: DateTime(2026, 12, 15).subtract(Duration(days: daysAgo)),
       exteriorFrames: _exterior(colour),
       interiorFrames: _interiorSpin,
@@ -145,6 +151,7 @@ abstract final class DemoListings {
   static final all = [
     _car(
       id: 'demo-civic-2019',
+      endsIn: const Duration(days: 6),
       make: 'Honda',
       model: 'Civic Oriel',
       year: 2019,
@@ -165,6 +172,8 @@ abstract final class DemoListings {
     ),
     _car(
       id: 'demo-corolla-2021',
+      endsIn: const Duration(days: 5, hours: 4),
+      previousPrice: 6300000,
       make: 'Toyota',
       model: 'Corolla Altis Grande',
       year: 2021,
@@ -178,6 +187,7 @@ abstract final class DemoListings {
     ),
     _car(
       id: 'demo-cultus-2018',
+      endsIn: const Duration(hours: 3),
       make: 'Suzuki',
       model: 'Cultus VXL',
       year: 2018,
@@ -193,6 +203,7 @@ abstract final class DemoListings {
     ),
     _car(
       id: 'demo-yaris-2020',
+      endsIn: const Duration(days: 2),
       make: 'Toyota',
       model: 'Yaris ATIV X',
       year: 2020,
@@ -205,6 +216,7 @@ abstract final class DemoListings {
     ),
     _car(
       id: 'demo-city-2017',
+      endsIn: const Duration(hours: 20),
       make: 'Honda',
       model: 'City Aspire',
       year: 2017,
@@ -220,6 +232,7 @@ abstract final class DemoListings {
     ),
     _car(
       id: 'demo-sportage-2022',
+      endsIn: const Duration(days: 4),
       make: 'Kia',
       model: 'Sportage AWD',
       year: 2022,

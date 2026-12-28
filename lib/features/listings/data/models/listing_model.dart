@@ -9,7 +9,8 @@ import '../../domain/entities/listing.dart';
 /// ```
 /// make, model, year, mileageKm, city, askingPrice, transmission, fuel,
 /// sellerId, status ('live' | 'sold'), highestBid, offerCount, topBidderId,
-/// acceptedOfferId, publishedAt,
+/// acceptedOfferId, publishedAt, windowNumber, windowEndsAt,
+/// previousAskingPrice,
 /// exteriorFrames: [url], interiorFrames: [url],
 /// interiorPhotos: [{url, label}],
 /// hotspots: [{id, view, frame, x, y, title, note, severity, closeUpUrl}]
@@ -32,6 +33,13 @@ abstract final class ListingModel {
       offerCount: (map['offerCount'] as num?)?.toInt() ?? 0,
       topBidderId: map['topBidderId'] as String?,
       acceptedOfferId: map['acceptedOfferId'] as String?,
+      windowNumber: (map['windowNumber'] as num?)?.toInt() ?? 1,
+      // Listings from before bidding windows existed get a week from
+      // publishing (the Listing default).
+      windowEndsAt: map['windowEndsAt'] == null
+          ? null
+          : _date(map['windowEndsAt']),
+      previousAskingPrice: (map['previousAskingPrice'] as num?)?.toInt(),
       publishedAt: _date(map['publishedAt']),
       exteriorFrames: _strings(map['exteriorFrames']),
       interiorFrames: _strings(map['interiorFrames']),
@@ -62,6 +70,9 @@ abstract final class ListingModel {
     'offerCount': l.offerCount,
     'topBidderId': l.topBidderId,
     'acceptedOfferId': l.acceptedOfferId,
+    'windowNumber': l.windowNumber,
+    'windowEndsAt': Timestamp.fromDate(l.windowEndsAt),
+    'previousAskingPrice': l.previousAskingPrice,
     'publishedAt': Timestamp.fromDate(l.publishedAt),
     'exteriorFrames': l.exteriorFrames,
     'interiorFrames': l.interiorFrames,

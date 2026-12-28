@@ -48,6 +48,29 @@ class ListingsRepositoryImpl implements ListingsRepository {
     }
   }
 
+  @override
+  Future<Either<Failure, Listing>> renewBidding({
+    required String listingId,
+    required String sellerId,
+    int? newAskingPrice,
+  }) async {
+    try {
+      return Right(
+        await _remote.renewBidding(
+          listingId: listingId,
+          sellerId: sellerId,
+          newAskingPrice: newAskingPrice,
+        ),
+      );
+    } on ListingRuleException catch (e) {
+      return Left(ValidationFailure(e.message));
+    } on FirebaseException catch (e) {
+      return Left(mapFirestoreError(e.code));
+    } catch (_) {
+      return const Left(ServerFailure());
+    }
+  }
+
   /// Wraps each value in Right and turns stream errors into Left values, so
   /// the screen shows an error state instead of the stream dying.
   static StreamTransformer<T, Either<Failure, T>> _toEither<T>() {

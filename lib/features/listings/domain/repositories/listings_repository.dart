@@ -21,4 +21,11 @@ abstract interface class ListingsRepository {
     required String listingId,
     required bool saved,
   });
+
+  /// The seller opens a new bidding window, optionally at a lower price.
+  Future<Either<Failure, Listing>> renewBidding({
+    required String listingId,
+    required String sellerId,
+    int? newAskingPrice,
+  });
 }

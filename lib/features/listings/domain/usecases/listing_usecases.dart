@@ -48,3 +48,20 @@ class ToggleFavourite {
     );
   }
 }
+
+/// The seller opens a new bidding window, optionally at a lower price.
+class RenewBidding {
+  const RenewBidding(this._repository);
+
+  final ListingsRepository _repository;
+
+  Future<Either<Failure, Listing>> call({
+    required String listingId,
+    required String sellerId,
+    int? newAskingPrice,
+  }) => _repository.renewBidding(
+    listingId: listingId,
+    sellerId: sellerId,
+    newAskingPrice: newAskingPrice,
+  );
+}

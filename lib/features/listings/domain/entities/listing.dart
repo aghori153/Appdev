@@ -4,10 +4,13 @@ import 'damage_hotspot.dart';
 
 enum ListingStatus {
   live,
-  sold;
+  sold,
 
-  static ListingStatus fromName(String? value) =>
-      value == sold.name ? sold : live;
+  /// Taken off BidCar, e.g. replaced by a re-inspection.
+  withdrawn;
+
+  static ListingStatus fromName(String? value) => ListingStatus.values
+      .firstWhere((s) => s.name == value, orElse: () => live);
 }
 
 /// Where a still photo belongs in the Photos tab.
@@ -52,6 +55,9 @@ class Listing extends Equatable {
     this.offerCount = 0,
     this.topBidderId,
     this.acceptedOfferId,
+    this.windowNumber = 1,
+    this._windowEndsAt,
+    this.previousAskingPrice,
   });
 
   final String id;
@@ -91,6 +97,24 @@ class Listing extends Equatable {
 
   /// The offer the seller accepted, once the car is sold.
   final String? acceptedOfferId;
+
+  /// Which bidding window this is: 1 for the first, up to 4 after three
+  /// free renewals.
+  final int windowNumber;
+
+  final DateTime? _windowEndsAt;
+
+  /// When the current bidding window closes. Listings saved before bidding
+  /// windows existed get a week from publishing.
+  DateTime get windowEndsAt =>
+      _windowEndsAt ?? publishedAt.add(const Duration(days: 7));
+
+  /// The asking price before the seller last lowered it, for the
+  /// "Price lowered" badge. Null if it was never lowered.
+  final int? previousAskingPrice;
+
+  bool get priceLowered =>
+      previousAskingPrice != null && previousAskingPrice! > askingPrice;
   final DateTime publishedAt;
 
   String get title => '$year $make $model';
@@ -173,6 +197,9 @@ class Listing extends Equatable {
     offerCount,
     topBidderId,
     acceptedOfferId,
+    windowNumber,
+    windowEndsAt,
+    previousAskingPrice,
     publishedAt,
   ];
 }

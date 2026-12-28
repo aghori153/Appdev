@@ -1,12 +1,14 @@
 import 'package:equatable/equatable.dart';
 
+import 'bidding_window.dart';
 import 'entities/listing.dart';
 
 enum ListingSort {
   newest('Newest first'),
   priceLow('Price: low to high'),
   priceHigh('Price: high to low'),
-  mileageLow('Lowest mileage');
+  mileageLow('Lowest mileage'),
+  endingSoon('Ending soon');
 
   const ListingSort(this.label);
 
@@ -141,12 +143,16 @@ abstract final class ListingSearch {
       '${l.year} ${l.make} ${l.model} ${l.city} ${l.transmission} ${l.fuel}'
           .toLowerCase();
 
+  /// Whether [listing] belongs in the results. With [now], only cars still
+  /// taking offers count: a closed window drops out of search on time.
   static bool matches(
     Listing listing,
     ListingFilter filter, {
     Set<String> favouriteIds = const {},
+    DateTime? now,
   }) {
     if (listing.status != ListingStatus.live) return false;
+    if (now != null && !BiddingWindow.takesOffers(listing, now)) return false;
 
     final parsed = parse(filter.query);
     final text = searchText(listing);
@@ -175,10 +181,11 @@ abstract final class ListingSearch {
     List<Listing> listings,
     ListingFilter filter, {
     Set<String> favouriteIds = const {},
+    DateTime? now,
   }) {
     final result = [
       for (final l in listings)
-        if (matches(l, filter, favouriteIds: favouriteIds)) l,
+        if (matches(l, filter, favouriteIds: favouriteIds, now: now)) l,
     ];
     result.sort(_comparator(filter.sort));
     return result;
@@ -201,6 +208,9 @@ abstract final class ListingSearch {
         a.currentPrice,
       ),
       ListingSort.mileageLow => (a, b) => a.mileageKm.compareTo(b.mileageKm),
+      ListingSort.endingSoon => (a, b) => a.windowEndsAt.compareTo(
+        b.windowEndsAt,
+      ),
     };
   }
 
