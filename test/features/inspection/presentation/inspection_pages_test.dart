@@ -13,6 +13,8 @@ import 'package:bidcar/features/inspection/presentation/pages/inspection_capture
 import 'package:bidcar/features/inspection/presentation/pages/inspector_queue_page.dart';
 import 'package:bidcar/features/inspection/presentation/pages/my_listings_page.dart';
 import 'package:bidcar/features/inspection/presentation/pages/request_inspection_page.dart';
+import 'package:bidcar/features/listings/domain/usecases/listing_usecases.dart';
+import 'package:bidcar/features/listings/presentation/cubit/listing_detail_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -37,7 +39,17 @@ void main() {
   setUp(() {
     repository = MockInspectionRepository();
     drafts = InMemoryDraftStore();
+    // A published request's card follows its listing's bidding window.
+    final listings = MockListingsRepository();
+    when(() => listings.watchListing(any())).thenAnswer(
+      (invocation) => Stream.value(
+        Right(testListing(id: invocation.positionalArguments.first as String)),
+      ),
+    );
     sl
+      ..registerFactory(
+        () => ListingDetailCubit(watchListing: WatchListing(listings)),
+      )
       ..registerSingleton(WatchMyRequests(repository))
       ..registerSingleton(WatchInspectionQueue(repository))
       ..registerFactory(
@@ -148,6 +160,9 @@ void main() {
       expect(find.text('Being inspected'), findsOneWidget);
       expect(find.text('Live'), findsOneWidget);
       expect(find.textContaining('Omar is photographing'), findsOneWidget);
+      // The live car's card says where its bidding stands.
+      expect(find.byKey(const Key('seller-window-status')), findsOneWidget);
+      expect(find.textContaining('Bidding open'), findsOneWidget);
       expect(find.byKey(const Key('request-inspection-fab')), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('request-c')));

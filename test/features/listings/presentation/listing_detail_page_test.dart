@@ -425,5 +425,7 @@ extension on Listing {
     offerCount: offerCount + 1,
     topBidderId: topBidderId,
     status: status ?? this.status,
+    windowEndsAt: windowEndsAt,
+    windowNumber: windowNumber,
   );
 }

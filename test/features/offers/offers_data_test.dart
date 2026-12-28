@@ -15,6 +15,7 @@ import '../../helpers/test_listings.dart';
 
 void main() {
   group('OfferRules', () {
+    final now = DateTime(2026, 12, 28);
     final fresh = testListing(askingPrice: 4500000);
     final bidOn = testListing(askingPrice: 4500000, highestBid: 4300000);
 
@@ -25,11 +26,21 @@ void main() {
     test('later offers must beat the top offer by Rs 10,000', () {
       expect(OfferRules.minimumOffer(bidOn), 4310000);
       expect(
-        OfferRules.check(listing: bidOn, buyerId: 'b', amount: 4305000),
+        OfferRules.check(
+          listing: bidOn,
+          buyerId: 'b',
+          amount: 4305000,
+          now: now,
+        ),
         'The top offer is Rs 43,00,000. Offer at least Rs 43,10,000.',
       );
       expect(
-        OfferRules.check(listing: bidOn, buyerId: 'b', amount: 4310000),
+        OfferRules.check(
+          listing: bidOn,
+          buyerId: 'b',
+          amount: 4310000,
+          now: now,
+        ),
         isNull,
       );
     });
@@ -40,6 +51,7 @@ void main() {
           listing: fresh,
           buyerId: fresh.sellerId,
           amount: 4000000,
+          now: now,
         ),
         contains('your own car'),
       );
@@ -48,14 +60,24 @@ void main() {
     test('a sold car takes no offers', () {
       final sold = testListing(status: ListingStatus.sold);
       expect(
-        OfferRules.check(listing: sold, buyerId: 'b', amount: 4000000),
+        OfferRules.check(
+          listing: sold,
+          buyerId: 'b',
+          amount: 4000000,
+          now: now,
+        ),
         contains('sold'),
       );
     });
 
     test('more than double the asking price looks like a typo', () {
       expect(
-        OfferRules.check(listing: fresh, buyerId: 'b', amount: 45000000),
+        OfferRules.check(
+          listing: fresh,
+          buyerId: 'b',
+          amount: 45000000,
+          now: now,
+        ),
         contains('double'),
       );
     });

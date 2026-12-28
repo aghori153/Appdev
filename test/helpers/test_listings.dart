@@ -20,6 +20,12 @@ Listing testListing({
   int interiorFrames = 12,
   List<DamageHotspot> hotspots = const [],
   List<ListingPhoto> interiorPhotos = const [],
+  // Far in the future by default, so bidding is open whatever today is.
+  DateTime? windowEndsAt,
+  int windowNumber = 1,
+  int? previousAskingPrice,
+  String? topBidderId,
+  String? acceptedOfferId,
 }) {
   return Listing(
     id: id,
@@ -40,5 +46,10 @@ Listing testListing({
     interiorFrames: [for (var i = 0; i < interiorFrames; i++) 'int_$i.jpg'],
     hotspots: hotspots,
     interiorPhotos: interiorPhotos,
+    windowEndsAt: windowEndsAt ?? DateTime(2099),
+    windowNumber: windowNumber,
+    previousAskingPrice: previousAskingPrice,
+    topBidderId: topBidderId,
+    acceptedOfferId: acceptedOfferId,
   );
 }
