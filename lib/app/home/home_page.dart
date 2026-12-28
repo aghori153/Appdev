@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/widgets/bidcar_logo.dart';
 import '../../features/auth/presentation/widgets/account_button.dart';
-import '../../features/bidding/presentation/pages/activity_page.dart';
 import '../router/app_routes.dart';
 
 /// Home for every member. The screen is split by the golden ratio: the top
@@ -25,16 +24,8 @@ class HomePage extends StatelessWidget {
       resizeToAvoidBottomInset: false,
       appBar: AppBar(
         title: const BidCarLogo(size: 22),
-        actions: [
-          IconButton(
-            key: const Key('home-my-offers'),
-            tooltip: 'My offers',
-            onPressed: () => context.push(AppRoutes.myOffers),
-            icon: const Icon(Icons.gavel_rounded),
-          ),
-          const ActivityBell(),
-          const AccountButton(),
-        ],
+        // My offers and Activity live in the bottom bar.
+        actions: const [AccountButton()],
       ),
       body: const SafeArea(
         top: false,
@@ -273,7 +264,7 @@ class _SellSection extends StatelessWidget {
           AppSpacing.gapMd,
           FilledButton.icon(
             key: const Key('home-post-listing'),
-            onPressed: () => context.push(AppRoutes.sell),
+            onPressed: () => context.go(AppRoutes.sell),
             icon: const Icon(Icons.add_rounded),
             label: const Text('Post a listing'),
           ),

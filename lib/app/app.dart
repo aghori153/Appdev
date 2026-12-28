@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../core/theme/app_theme.dart';
 import '../features/auth/presentation/cubit/auth_cubit.dart';
 import '../features/listings/presentation/cubit/favourites_cubit.dart';
+import '../core/di/injection.dart';
+import '../core/prefs/app_prefs.dart';
 import 'router/app_router.dart';
 
 /// Root widget: provides the app-wide Cubits, theme, dark mode and routing.
@@ -27,7 +29,12 @@ class BidCarApp extends StatefulWidget {
 }
 
 class _BidCarAppState extends State<BidCarApp> {
-  late final GoRouter _router = widget.router ?? buildRouter(widget.authCubit);
+  late final GoRouter _router =
+      widget.router ??
+      buildRouter(
+        widget.authCubit,
+        prefs: sl.isRegistered<AppPrefs>() ? sl<AppPrefs>() : null,
+      );
 
   @override
   Widget build(BuildContext context) {

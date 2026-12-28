@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../app/router/app_routes.dart';
 
 import '../cubit/auth_cubit.dart';
 
-/// Avatar in the app bar. Opens a menu with the user's name, role and a log
-/// out action.
+/// Avatar in the app bar. Opens a menu with the user's name, role, the
+/// intro again ("How BidCar works") and a log out action.
 class AccountButton extends StatelessWidget {
   const AccountButton({super.key});
 
@@ -20,8 +23,11 @@ class AccountButton extends StatelessWidget {
       tooltip: 'Account',
       position: PopupMenuPosition.under,
       onSelected: (action) {
-        if (action == _AccountAction.logOut) {
-          context.read<AuthCubit>().signOut();
+        switch (action) {
+          case _AccountAction.howItWorks:
+            context.push(AppRoutes.howItWorks);
+          case _AccountAction.logOut:
+            context.read<AuthCubit>().signOut();
         }
       },
       itemBuilder: (context) => [
@@ -39,6 +45,15 @@ class AccountButton extends StatelessWidget {
           ),
         ),
         const PopupMenuDivider(),
+        const PopupMenuItem(
+          key: Key('account-how-it-works'),
+          value: _AccountAction.howItWorks,
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.lightbulb_outline_rounded),
+            title: Text('How BidCar works'),
+          ),
+        ),
         const PopupMenuItem(
           key: Key('account-logout'),
           value: _AccountAction.logOut,
@@ -66,4 +81,4 @@ class AccountButton extends StatelessWidget {
   }
 }
 
-enum _AccountAction { logOut }
+enum _AccountAction { howItWorks, logOut }

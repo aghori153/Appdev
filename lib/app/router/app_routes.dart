@@ -1,6 +1,12 @@
 /// Route paths, so screens never hard-code a string.
 abstract final class AppRoutes {
   static const splash = '/splash';
+
+  /// The three-screen intro, shown once on a new phone.
+  static const welcome = '/welcome';
+
+  /// The same intro, opened again from the account menu.
+  static const howItWorks = '/how-it-works';
   static const login = '/login';
   static const signUp = '/signup';
 
@@ -38,5 +44,5 @@ abstract final class AppRoutes {
   static const activity = '/activity';
 
   /// Routes a signed-out user may see.
-  static const public = {login, signUp};
+  static const public = {login, signUp, welcome};
 }

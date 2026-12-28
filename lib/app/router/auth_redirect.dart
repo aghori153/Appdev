@@ -9,10 +9,21 @@ import 'app_routes.dart';
 /// Returns the path to send them to, or null to let them stay.
 ///
 /// Kept as a pure function so every rule is unit-tested without a router.
-String? authRedirect(AuthState state, String location) {
+/// [seenIntro] is false on a phone that hasn't seen the three intro screens:
+/// they come first, before login.
+String? authRedirect(
+  AuthState state,
+  String location, {
+  bool seenIntro = true,
+}) {
   // Session not checked yet: wait on the splash screen.
   if (state is AuthInitial) {
     return location == AppRoutes.splash ? null : AppRoutes.splash;
+  }
+
+  // A new phone sees the intro once, whoever is signed in.
+  if (!seenIntro) {
+    return location == AppRoutes.welcome ? null : AppRoutes.welcome;
   }
 
   final signedIn = state is Authenticated;
@@ -23,7 +34,7 @@ String? authRedirect(AuthState state, String location) {
     return onPublicPage ? null : AppRoutes.login;
   }
 
-  // Signed in: leave the splash, login and sign-up screens.
+  // Signed in: leave the splash, intro, login and sign-up screens.
   if (onPublicPage || location == AppRoutes.splash) return AppRoutes.home;
   return null;
 }
