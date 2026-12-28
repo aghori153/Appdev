@@ -68,4 +68,50 @@ void main() {
       expect(authRedirect(state, AppRoutes.home), isNull);
     });
   });
+
+  group('first launch', () {
+    test('a new phone sees the intro first, signed in or not', () {
+      expect(
+        authRedirect(
+          const Unauthenticated(),
+          AppRoutes.login,
+          seenIntro: false,
+        ),
+        AppRoutes.welcome,
+      );
+      expect(
+        authRedirect(
+          const Authenticated(TestUsers.member),
+          AppRoutes.home,
+          seenIntro: false,
+        ),
+        AppRoutes.welcome,
+      );
+    });
+
+    test('stays on the intro while it is showing', () {
+      expect(
+        authRedirect(
+          const Unauthenticated(),
+          AppRoutes.welcome,
+          seenIntro: false,
+        ),
+        isNull,
+      );
+    });
+
+    test('still waits on the splash while the session is checked', () {
+      expect(
+        authRedirect(const AuthInitial(), AppRoutes.welcome, seenIntro: false),
+        AppRoutes.splash,
+      );
+    });
+
+    test('once seen, the intro sends signed-in members home', () {
+      expect(
+        authRedirect(const Authenticated(TestUsers.member), AppRoutes.welcome),
+        AppRoutes.home,
+      );
+    });
+  });
 }

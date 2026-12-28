@@ -4,6 +4,7 @@
 //   flutter test integration_test --dart-define=USE_EMULATOR=true
 import 'package:bidcar/app/app.dart';
 import 'package:bidcar/core/di/injection.dart';
+import 'package:bidcar/core/prefs/app_prefs.dart';
 import 'package:bidcar/core/firebase/firebase_setup.dart';
 import 'package:bidcar/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:bidcar/features/auth/presentation/pages/login_page.dart';
@@ -19,6 +20,8 @@ void main() {
     assert(useFirebaseEmulator, 'Run with --dart-define=USE_EMULATOR=true');
     await setUpFirebase();
     await configureDependencies();
+    // The intro has its own widget tests; start these flows past it.
+    await sl<AppPrefs>().markIntroSeen();
   });
 
   /// A fresh AuthCubit reading the stored session, like a cold app start.

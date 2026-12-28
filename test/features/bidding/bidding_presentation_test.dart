@@ -450,23 +450,6 @@ void main() {
       verify(() => bidding.markRead('member-1', 'a1')).called(1);
       expect(find.text('2019 Honda City'), findsWidgets);
     });
-
-    testWidgets('the bell shows how many are unread', (tester) async {
-      registerBidding(repository: bidding, activity: items);
-      await tester.pumpWidget(
-        BlocProvider<AuthCubit>.value(
-          value: mockAuthCubit(const Authenticated(TestUsers.member)),
-          child: MaterialApp(
-            theme: AppTheme.light,
-            home: Scaffold(appBar: AppBar(actions: const [ActivityBell()])),
-          ),
-        ),
-      );
-      await tester.pump();
-
-      expect(find.text('1'), findsOneWidget);
-      expect(find.byTooltip('Activity, 1 new'), findsOneWidget);
-    });
   });
 
   test('ActivityCubit counts unread notes', () async {

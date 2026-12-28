@@ -2,9 +2,12 @@ import 'package:bidcar/app/app.dart';
 import 'package:bidcar/app/home/home_page.dart';
 import 'package:bidcar/app/router/app_router.dart';
 import 'package:bidcar/core/di/injection.dart';
+import 'package:bidcar/core/prefs/app_prefs.dart';
 import 'package:bidcar/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:bidcar/features/auth/presentation/pages/login_page.dart';
 import 'package:bidcar/features/auth/presentation/pages/splash_page.dart';
+import 'package:bidcar/features/bidding/domain/entities/bidding.dart';
+import 'package:bidcar/features/bidding/presentation/pages/my_offers_page.dart';
 import 'package:bidcar/features/inspection/domain/usecases/inspection_usecases.dart';
 import 'package:bidcar/features/inspection/presentation/cubit/request_actions_cubits.dart';
 import 'package:bidcar/features/listings/domain/usecases/listing_usecases.dart';
@@ -13,6 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/bidding_fakes.dart';
 import '../helpers/mock_cubits.dart';
@@ -39,10 +43,10 @@ Future<MockAuthCubit> pumpApp(
   return cubit;
 }
 
-void main() {
-  // The search screen takes its Bloc from get_it: give it one backed by a
-  // mocked repository with no listings.
-  setUp(() {
+/// The search screen takes its Bloc from get_it: give it one backed by a
+/// mocked repository with no listings, and empty requests and bids.
+void setUpRegistrations({List<ActivityItem> activity = const []}) {
+  {
     final repository = MockListingsRepository();
     when(repository.watchLiveListings)
         .thenAnswer((_) => Stream.value(const Right([])));
@@ -62,9 +66,13 @@ void main() {
       ..registerFactory(
         () => ClaimCubit(claimInspection: ClaimInspection(inspections)),
       );
-    // The Activity bell on the home bar.
-    registerBidding();
-  });
+    // My offers and the Activity tab's badge.
+    registerBidding(activity: activity);
+  }
+}
+
+void main() {
+  setUp(setUpRegistrations);
   tearDown(sl.reset);
 
   testWidgets('shows the splash screen while the session is checked', (
@@ -136,7 +144,7 @@ void main() {
       expect(find.widgetWithText(TextField, 'Suzuki Alto'), findsOneWidget);
     });
 
-    testWidgets('Post a listing opens My listings, and Back returns home', (
+    testWidgets('Post a listing opens the Sell tab; Home brings it back', (
       tester,
     ) async {
       await pumpApp(tester, const Authenticated(TestUsers.member));
@@ -145,19 +153,139 @@ void main() {
       await tester.tap(find.byKey(const Key('home-post-listing')));
       await tester.pumpAndSettle();
       expect(find.text('My listings'), findsOneWidget);
+      final bar = tester.widget<NavigationBar>(
+        find.byKey(const Key('bottom-nav')),
+      );
+      expect(bar.selectedIndex, 3);
 
-      await tester.pageBack();
+      await tester.tap(find.byKey(const Key('tab-home')));
       await tester.pumpAndSettle();
       expect(find.byType(HomePage), findsOneWidget);
     });
+
+    testWidgets('the bottom bar has five labelled tabs', (tester) async {
+      await pumpApp(tester, const Authenticated(TestUsers.member));
+      await tester.pumpAndSettle();
+
+      for (final label in ['Home', 'Search', 'My offers', 'Sell', 'Activity']) {
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('bottom-nav')),
+            matching: find.text(label),
+          ),
+          findsOneWidget,
+        );
+      }
+    });
+
+    testWidgets('a tab keeps its place when you come back to it', (
+      tester,
+    ) async {
+      await pumpApp(tester, const Authenticated(TestUsers.member));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('tab-offers')));
+      await tester.pumpAndSettle();
+      expect(find.text('My offers'), findsWidgets);
+
+      await tester.tap(find.byKey(const Key('tab-sell')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('tab-offers')));
+      await tester.pumpAndSettle();
+      // The My offers page was kept alive, not rebuilt from scratch.
+      expect(find.byType(MyOffersPage, skipOffstage: false), findsOneWidget);
+    });
   });
 
-  testWidgets('inspectors see the inspection queue', (tester) async {
+  testWidgets('inspectors see the inspection queue, without the tab bar', (
+    tester,
+  ) async {
     await pumpApp(tester, const Authenticated(TestUsers.inspector));
     await tester.pumpAndSettle();
 
     expect(find.text('Inspection queue'), findsOneWidget);
     expect(find.byType(HomePage), findsNothing);
+    expect(find.byKey(const Key('bottom-nav')), findsNothing);
+  });
+
+  testWidgets('the Activity tab shows how many notes are unread', (
+    tester,
+  ) async {
+    await sl.reset();
+    setUpRegistrations(
+      activity: [
+        ActivityItem(
+          id: 'a',
+          type: ActivityType.outbid,
+          title: 'Outbid',
+          body: 'b',
+          createdAt: DateTime(2026, 12, 20),
+        ),
+      ],
+    );
+    await pumpApp(tester, const Authenticated(TestUsers.member));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('tab-activity')),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  group('first launch', () {
+    testWidgets('a new phone sees the intro, then login', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = AppPrefs(await SharedPreferences.getInstance());
+      sl.registerSingleton(prefs);
+      final cubit = mockAuthCubit(const Unauthenticated());
+      await tester.pumpWidget(
+        BidCarApp(
+          authCubit: cubit,
+          favouritesCubit: mockFavouritesCubit(),
+          router: buildRouter(cubit, prefs: prefs),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Every car, inspected in 360°'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('intro-next')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('intro-next')));
+      await tester.pumpAndSettle();
+      expect(find.text('Bid on 2–3 cars, buy one'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('intro-next'))); // Get started.
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LoginPage), findsOneWidget);
+      expect(prefs.seenIntro, isTrue);
+    });
+
+    testWidgets('Skip goes straight to login and is remembered', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = AppPrefs(await SharedPreferences.getInstance());
+      final cubit = mockAuthCubit(const Unauthenticated());
+      sl.registerSingleton(prefs);
+      await tester.pumpWidget(
+        BidCarApp(
+          authCubit: cubit,
+          favouritesCubit: mockFavouritesCubit(),
+          router: buildRouter(cubit, prefs: prefs),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('intro-skip')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LoginPage), findsOneWidget);
+      expect(prefs.seenIntro, isTrue);
+    });
   });
 
   testWidgets('account menu shows the member and logs out', (tester) async {
@@ -174,6 +302,23 @@ void main() {
     await tester.pumpAndSettle();
 
     verify(() => cubit.signOut()).called(1);
+  });
+
+  testWidgets('"How BidCar works" replays the intro and closes back', (
+    tester,
+  ) async {
+    await pumpApp(tester, const Authenticated(TestUsers.member));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('account-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('How BidCar works'));
+    await tester.pumpAndSettle();
+    expect(find.text('Every car, inspected in 360°'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('intro-skip'))); // "Close".
+    await tester.pumpAndSettle();
+    expect(find.byType(HomePage), findsOneWidget);
   });
 
   testWidgets('unknown route shows the error view and goes home on retry', (

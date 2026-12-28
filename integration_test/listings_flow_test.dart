@@ -4,6 +4,7 @@
 //   flutter test integration_test --dart-define=USE_EMULATOR=true
 import 'package:bidcar/app/app.dart';
 import 'package:bidcar/core/di/injection.dart';
+import 'package:bidcar/core/prefs/app_prefs.dart';
 import 'package:bidcar/core/firebase/firebase_setup.dart';
 import 'package:bidcar/features/auth/domain/usecases/sign_up.dart';
 import 'package:bidcar/features/auth/presentation/cubit/auth_cubit.dart';
@@ -22,6 +23,8 @@ void main() {
     assert(useFirebaseEmulator, 'Run with --dart-define=USE_EMULATOR=true');
     await setUpFirebase();
     await configureDependencies();
+    // The intro has its own widget tests; start these flows past it.
+    await sl<AppPrefs>().markIntroSeen();
   });
 
   testWidgets('a published car appears in search and its price updates live', (
