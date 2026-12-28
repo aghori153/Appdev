@@ -26,7 +26,8 @@ class BidRuleException implements Exception {
 ///
 /// Money only moves inside transactions: the wallet is read, checked and
 /// written as one step, so two deposits held at the same moment can't both
-/// spend the same rupees.
+/// spend the same rupees. Each wallet write names the bid it's for (`ref`),
+/// so the security rules can check the amount against that bid.
 class BiddingRemoteDataSource {
   BiddingRemoteDataSource({
     required this._firestore,
@@ -62,6 +63,7 @@ class BiddingRemoteDataSource {
       tx.set(_wallet(uid), {
         'balance': wallet.balance + amount,
         'held': wallet.held,
+        'ref': null,
       });
     });
   }
@@ -148,6 +150,7 @@ class BiddingRemoteDataSource {
         ..set(_wallet(buyerId), {
           'balance': wallet.balance - deposit,
           'held': wallet.held + deposit,
+          'ref': ref.id,
         })
         ..set(ref, BidModel.toMap(bid));
       return bid;
@@ -205,6 +208,7 @@ class BiddingRemoteDataSource {
         ..set(_wallet(buyerId), {
           'balance': wallet.balance - extra,
           'held': wallet.held + extra,
+          'ref': bidId,
         })
         ..update(_bids.doc(bidId), {
           'listingIds': [...bid.listingIds, listingId],
@@ -392,6 +396,7 @@ class BiddingRemoteDataSource {
         ..set(_wallet(buyerId), {
           'balance': wallet.balance + current.deposit,
           'held': wallet.held - current.deposit,
+          'ref': bidId,
         })
         ..update(_bids.doc(bidId), {'status': BidStatus.released.name});
       _note(
@@ -443,15 +448,11 @@ class BiddingRemoteDataSource {
       final wallet = WalletModel.fromMap(
         (await tx.get(_wallet(buyerId))).data(),
       );
-      final sellerWallet = backOut
-          ? WalletModel.fromMap(
-              (await tx.get(_wallet(listing.sellerId))).data(),
-            )
-          : null;
 
       tx.set(_wallet(buyerId), {
         'balance': wallet.balance,
         'held': wallet.held - bid.deposit,
+        'ref': bidId,
       });
       if (!backOut) {
         tx.update(_bids.doc(bidId), {
@@ -463,10 +464,12 @@ class BiddingRemoteDataSource {
       }
       final toSeller = (bid.deposit * BidRules.sellerShareOnForfeit).round();
       tx
+        // Added without reading: a buyer may not see the seller's wallet.
+        // `ref` names the bid, so the security rules can check the amount.
         ..set(_wallet(listing.sellerId), {
-          'balance': sellerWallet!.balance + toSeller,
-          'held': sellerWallet.held,
-        })
+          'balance': FieldValue.increment(toSeller),
+          'ref': bidId,
+        }, SetOptions(merge: true))
         ..update(_bids.doc(bidId), {
           'status': BidStatus.forfeited.name,
           'wonListingId': carId,
@@ -480,6 +483,7 @@ class BiddingRemoteDataSource {
           'reservedUntil': null,
           'highestBid': null,
           'topBidderId': null,
+          'topOfferId': null,
         });
       _note(
         tx,

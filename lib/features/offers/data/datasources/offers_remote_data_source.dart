@@ -32,7 +32,7 @@ class OffersRemoteDataSource {
 
   final FirebaseFirestore _firestore;
 
-  /// The phone's clock. In M10 the security rules check the same deadlines
+  /// The phone's clock. The security rules check the same deadlines
   /// against the server's clock, which a user can't change.
   final Clock _clock;
 
@@ -118,6 +118,8 @@ class OffersRemoteDataSource {
           'highestBid': amount,
           'topBidderId': buyerId,
           'offerCount': listing.offerCount + 1,
+          // Lets the security rules check the top offer really exists.
+          'topOfferId': offerRef.id,
         });
       _note(
         tx,
@@ -259,6 +261,13 @@ class OffersRemoteDataSource {
       }
 
       if (bid != null && higherStillOpen.isNotEmpty) {
+        // One held car at a time: the buyer answers that first.
+        if (bid.pendingChoice != null) {
+          throw const OfferRuleException(
+            'This buyer is choosing between cars right now. Try again '
+            'in a day.',
+          );
+        }
         final deadline = now.add(BidRules.choiceTime);
         tx
           ..update(listingRef, {
@@ -371,6 +380,7 @@ class OffersRemoteDataSource {
         tx.update(listingRef, {
           'highestBid': next?.amount,
           'topBidderId': next?.buyerId,
+          'topOfferId': next?.id,
         });
       }
     });

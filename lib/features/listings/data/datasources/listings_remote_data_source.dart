@@ -164,6 +164,7 @@ class ListingsRemoteDataSource {
         'windowEndsAt': Timestamp.fromDate(endsAt),
         'highestBid': null,
         'topBidderId': null,
+        'topOfferId': null,
         'offerCount': 0,
         if (lowered) ...{
           'askingPrice': price,
@@ -176,6 +177,7 @@ class ListingsRemoteDataSource {
         'windowEndsAt': Timestamp.fromDate(endsAt),
         'highestBid': null,
         'topBidderId': null,
+        'topOfferId': null,
         'offerCount': 0,
         if (lowered) ...{
           'askingPrice': price,

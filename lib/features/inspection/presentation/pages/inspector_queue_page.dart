@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -23,6 +22,10 @@ import '../cubit/request_actions_cubits.dart';
 import '../cubit/requests_cubit.dart';
 import '../widgets/request_card.dart';
 
+/// Whether inspectors see the "Load demo listings" button. On unless the
+/// build turns it off.
+const demoToolsEnabled = bool.fromEnvironment('DEMO_TOOLS', defaultValue: true);
+
 /// Inspector's home: requests waiting for an inspector, oldest first.
 class InspectorQueuePage extends StatelessWidget {
   const InspectorQueuePage({super.key});
@@ -45,9 +48,8 @@ class InspectorQueuePage extends StatelessWidget {
 class _QueueView extends StatelessWidget {
   const _QueueView();
 
-  /// Debug builds only: publishes the six bundled demo cars and their
-  /// offers, so search, detail and bidding can be tried before real
-  /// inspections exist.
+  /// Publishes the six bundled demo cars and their offers, so search,
+  /// detail and bidding can be tried before real inspections exist.
   Future<void> _loadDemoListings(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
     try {
@@ -105,7 +107,9 @@ class _QueueView extends StatelessWidget {
         appBar: AppBar(
           title: const Text('Inspection queue'),
           actions: [
-            if (kDebugMode)
+            // Shown in release builds too, so the demo works on a phone.
+            // Build with --dart-define=DEMO_TOOLS=false to hide it.
+            if (demoToolsEnabled)
               IconButton(
                 key: const Key('load-demo-listings'),
                 tooltip: 'Load demo listings',

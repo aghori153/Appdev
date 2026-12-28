@@ -300,6 +300,39 @@ void main() {
     );
 
     test(
+      'one held car at a time: a second hold waits for the answer',
+      () async {
+        await bidding.addToGroup(
+          bidId: group.id,
+          buyerId: 'ali',
+          listingId: 'corolla',
+        );
+        final onCorolla = await offer('ali', 'corolla', 5000000);
+        await offers.acceptOffer(
+          listingId: 'city',
+          offerId: onCity.id,
+          sellerId: 'seller-city',
+        );
+
+        final second = await offers.acceptOffer(
+          listingId: 'corolla',
+          offerId: onCorolla.id,
+          sellerId: 'seller-corolla',
+        );
+
+        expect(leftMessage(second), contains('choosing between cars'));
+        expect((await bid(group.id)).pendingChoice?.listingId, 'city');
+        expect((await car('corolla')).reservedFor, isNull);
+      },
+    );
+
+    test('the top offer is recorded by id, for the security rules', () async {
+      final data = (await firestore.collection('listings').doc('city').get())
+          .data()!;
+      expect(data['topOfferId'], onCity.id);
+    });
+
+    test(
       'accepting a lower car while a higher one is open reserves it',
       () async {
         await offers.acceptOffer(
