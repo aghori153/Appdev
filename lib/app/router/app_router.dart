@@ -6,7 +6,9 @@ import '../../features/auth/presentation/cubit/auth_cubit.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
 import '../../features/auth/presentation/pages/sign_up_page.dart';
 import '../../features/auth/presentation/pages/splash_page.dart';
+import '../../features/inspection/presentation/pages/inspection_capture_page.dart';
 import '../../features/inspection/presentation/pages/my_listings_page.dart';
+import '../../features/inspection/presentation/pages/request_inspection_page.dart';
 import '../../features/listings/presentation/pages/listing_detail_page.dart';
 import '../../features/listings/presentation/pages/listings_page.dart';
 import '../../features/listings/presentation/pages/spin_preview_page.dart';
@@ -57,6 +59,17 @@ GoRouter buildRouter(AuthCubit authCubit, {String? initialLocation}) {
       GoRoute(
         path: AppRoutes.sell,
         builder: (context, state) => const MyListingsPage(),
+        routes: [
+          GoRoute(
+            path: 'request',
+            builder: (context, state) => const RequestInspectionPage(),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: '/inspect/:id',
+        builder: (context, state) =>
+            InspectionCapturePage(requestId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: AppRoutes.spinPreview,

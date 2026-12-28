@@ -9,6 +9,13 @@ abstract final class AppTheme {
   static ThemeData get light => _build(Brightness.light);
   static ThemeData get dark => _build(Brightness.dark);
 
+  /// Buttons are full width by default. Use this for a button that sits in
+  /// a row or beside other content: it overrides only the size, so the
+  /// colours and shape still come from the theme.
+  static const compactButton = ButtonStyle(
+    minimumSize: WidgetStatePropertyAll(Size(64, 48)),
+  );
+
   static ThemeData _build(Brightness brightness) {
     final isDark = brightness == Brightness.dark;
 

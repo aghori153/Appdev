@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:get_it/get_it.dart';
 import 'package:http/http.dart' as http;
+import 'package:supabase/supabase.dart';
 
 import '../../features/auth/data/datasources/auth_remote_data_source.dart';
 import '../../features/auth/data/repositories/auth_repository_impl.dart';
@@ -10,6 +11,19 @@ import '../../features/auth/domain/usecases/session_usecases.dart';
 import '../../features/auth/domain/usecases/sign_in.dart';
 import '../../features/auth/domain/usecases/sign_up.dart';
 import '../../features/auth/presentation/cubit/auth_cubit.dart';
+import '../../features/inspection/data/datasources/inspection_remote_data_source.dart';
+import '../../features/inspection/data/repositories/inspection_repository_impl.dart';
+import '../../features/inspection/data/services/file_capture_draft_store.dart';
+import '../../features/inspection/data/services/native_image_compressor.dart';
+import '../../features/inspection/data/services/supabase_photo_storage.dart';
+import '../../features/inspection/domain/repositories/inspection_repository.dart';
+import '../../features/inspection/domain/services/photo_services.dart';
+import '../../features/inspection/domain/usecases/inspection_usecases.dart';
+import '../../features/inspection/domain/usecases/publish_inspection.dart';
+import '../../features/inspection/presentation/camera/camera_capture_service.dart';
+import '../../features/inspection/presentation/camera/capture_service.dart';
+import '../../features/inspection/presentation/cubit/inspection_capture_cubit.dart';
+import '../../features/inspection/presentation/cubit/request_actions_cubits.dart';
 import '../../features/listings/data/datasources/listings_remote_data_source.dart';
 import '../../features/listings/data/repositories/listings_repository_impl.dart';
 import '../../features/listings/domain/repositories/listings_repository.dart';
@@ -17,6 +31,7 @@ import '../../features/listings/domain/usecases/listing_usecases.dart';
 import '../../features/listings/presentation/bloc/listings_bloc.dart';
 import '../../features/listings/presentation/cubit/favourites_cubit.dart';
 import '../../features/listings/presentation/cubit/listing_detail_cubit.dart';
+import '../supabase/supabase_config.dart';
 
 /// Service locator. Each layer gets its dependencies from here, so tests can
 /// swap a real repository for a mock with one `sl.registerSingleton` call.
@@ -30,12 +45,21 @@ Future<void> configureDependencies() async {
   sl
     ..registerLazySingleton<http.Client>(http.Client.new)
     ..registerLazySingleton<FirebaseAuth>(() => FirebaseAuth.instance)
-    ..registerLazySingleton<FirebaseFirestore>(
-      () => FirebaseFirestore.instance,
+    ..registerLazySingleton<FirebaseFirestore>(() => FirebaseFirestore.instance)
+    // Photo storage. Every request carries the signed-in member's Firebase
+    // token; Supabase checks it against our storage rule. getIdToken()
+    // refreshes the token by itself when it is about to expire.
+    ..registerLazySingleton<SupabaseClient>(
+      () => SupabaseClient(
+        SupabaseConfig.url,
+        SupabaseConfig.publishableKey,
+        accessToken: () async => sl<FirebaseAuth>().currentUser?.getIdToken(),
+      ),
     );
 
   _registerAuth();
   _registerListings();
+  _registerInspection();
 }
 
 void _registerAuth() {
@@ -77,6 +101,36 @@ void _registerListings() {
     // Favourites are app-wide: one cubit, started when a member logs in.
     ..registerLazySingleton(
       () => FavouritesCubit(watchFavouriteIds: sl(), toggleFavourite: sl()),
+    );
+}
+
+void _registerInspection() {
+  sl
+    ..registerLazySingleton(() => InspectionRemoteDataSource(firestore: sl()))
+    ..registerLazySingleton<InspectionRepository>(
+      () => InspectionRepositoryImpl(sl()),
+    )
+    ..registerLazySingleton<PhotoStorage>(
+      () => SupabasePhotoStorage(client: sl()),
+    )
+    ..registerLazySingleton<ImageCompressor>(NativeImageCompressor.new)
+    ..registerLazySingleton<CaptureDraftStore>(FileCaptureDraftStore.new)
+    ..registerLazySingleton(() => RequestInspection(sl()))
+    ..registerLazySingleton(() => WatchMyRequests(sl()))
+    ..registerLazySingleton(() => WatchInspectionQueue(sl()))
+    ..registerLazySingleton(() => GetInspectionRequest(sl()))
+    ..registerLazySingleton(() => ClaimInspection(sl()))
+    ..registerLazySingleton(
+      () =>
+          PublishInspection(storage: sl(), compressor: sl(), repository: sl()),
+    )
+    // A fresh camera for each screen that shows one.
+    ..registerFactory<CaptureService>(CameraCaptureService.new)
+    ..registerFactory(() => RequestInspectionCubit(requestInspection: sl()))
+    ..registerFactory(() => ClaimCubit(claimInspection: sl()))
+    ..registerFactory(
+      () =>
+          InspectionCaptureCubit(getRequest: sl(), drafts: sl(), publish: sl()),
     );
 }
 

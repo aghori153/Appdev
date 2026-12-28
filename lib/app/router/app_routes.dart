@@ -16,6 +16,12 @@ abstract final class AppRoutes {
   /// The member's own cars ("Post a listing").
   static const sell = '/sell';
 
+  /// The form asking for an inspection.
+  static const requestInspection = '$sell/request';
+
+  /// The inspector's guided inspection of one request.
+  static String inspect(String requestId) => '/inspect/$requestId';
+
   /// The 360° viewer with the bundled demo car.
   static const spinPreview = '/spin-preview';
 
