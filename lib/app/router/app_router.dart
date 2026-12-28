@@ -12,6 +12,7 @@ import '../../features/inspection/presentation/pages/request_inspection_page.dar
 import '../../features/listings/presentation/pages/listing_detail_page.dart';
 import '../../features/listings/presentation/pages/listings_page.dart';
 import '../../features/listings/presentation/pages/spin_preview_page.dart';
+import '../../features/offers/presentation/pages/listing_offers_page.dart';
 import '../home/role_home_page.dart';
 import 'app_routes.dart';
 import 'auth_redirect.dart';
@@ -53,6 +54,13 @@ GoRouter buildRouter(AuthCubit authCubit, {String? initialLocation}) {
             path: ':id',
             builder: (context, state) =>
                 ListingDetailPage(listingId: state.pathParameters['id']!),
+            routes: [
+              GoRoute(
+                path: 'offers',
+                builder: (context, state) =>
+                    ListingOffersPage(listingId: state.pathParameters['id']!),
+              ),
+            ],
           ),
         ],
       ),

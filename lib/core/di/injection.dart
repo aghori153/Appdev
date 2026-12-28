@@ -31,6 +31,11 @@ import '../../features/listings/domain/usecases/listing_usecases.dart';
 import '../../features/listings/presentation/bloc/listings_bloc.dart';
 import '../../features/listings/presentation/cubit/favourites_cubit.dart';
 import '../../features/listings/presentation/cubit/listing_detail_cubit.dart';
+import '../../features/offers/data/datasources/offers_remote_data_source.dart';
+import '../../features/offers/data/repositories/offers_repository_impl.dart';
+import '../../features/offers/domain/repositories/offers_repository.dart';
+import '../../features/offers/domain/usecases/offer_usecases.dart';
+import '../../features/offers/presentation/cubit/offers_cubits.dart';
 import '../supabase/supabase_config.dart';
 
 /// Service locator. Each layer gets its dependencies from here, so tests can
@@ -60,6 +65,7 @@ Future<void> configureDependencies() async {
   _registerAuth();
   _registerListings();
   _registerInspection();
+  _registerOffers();
 }
 
 void _registerAuth() {
@@ -132,6 +138,18 @@ void _registerInspection() {
       () =>
           InspectionCaptureCubit(getRequest: sl(), drafts: sl(), publish: sl()),
     );
+}
+
+void _registerOffers() {
+  sl
+    ..registerLazySingleton(() => OffersRemoteDataSource(firestore: sl()))
+    ..registerLazySingleton<OffersRepository>(() => OffersRepositoryImpl(sl()))
+    ..registerLazySingleton(() => PlaceOffer(sl()))
+    ..registerLazySingleton(() => WatchOffers(sl()))
+    ..registerLazySingleton(() => AcceptOffer(sl()))
+    ..registerFactory(() => OffersCubit(watchOffers: sl()))
+    ..registerFactory(() => PlaceOfferCubit(placeOffer: sl()))
+    ..registerFactory(() => AcceptOfferCubit(acceptOffer: sl()));
 }
 
 /// Clears every registration. Used by tests between runs.

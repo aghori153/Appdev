@@ -15,6 +15,8 @@ import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../auth/presentation/widgets/account_button.dart';
 import '../../../listings/data/datasources/listings_remote_data_source.dart';
 import '../../../listings/data/demo_listings.dart';
+import '../../../offers/data/datasources/offers_remote_data_source.dart';
+import '../../../offers/domain/entities/offer.dart';
 import '../../domain/entities/inspection_request.dart';
 import '../../domain/usecases/inspection_usecases.dart';
 import '../cubit/request_actions_cubits.dart';
@@ -43,14 +45,30 @@ class InspectorQueuePage extends StatelessWidget {
 class _QueueView extends StatelessWidget {
   const _QueueView();
 
-  /// Debug builds only: publishes the six bundled demo cars, so search and
-  /// detail can be tried before real inspections exist.
+  /// Debug builds only: publishes the six bundled demo cars and their
+  /// offers, so search, detail and bidding can be tried before real
+  /// inspections exist.
   Future<void> _loadDemoListings(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
     try {
       final remote = sl<ListingsRemoteDataSource>();
+      final offers = sl<OffersRemoteDataSource>();
       for (final listing in DemoListings.all) {
         await remote.put(listing);
+        // The offers behind each demo car's top offer.
+        final demo = DemoListings.offersFor(listing);
+        for (var i = 0; i < demo.length; i++) {
+          await offers.putOffer(
+            Offer(
+              id: 'demo-offer-$i',
+              listingId: listing.id,
+              buyerId: demo[i].buyerId,
+              buyerName: demo[i].buyerName,
+              amount: demo[i].amount,
+              createdAt: demo[i].at,
+            ),
+          );
+        }
       }
       messenger.showSnackBar(
         SnackBar(
