@@ -6,6 +6,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/error_banner.dart';
+import '../../../../core/widgets/one_time_tip.dart';
 import '../../../../core/widgets/loading_view.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../listings/domain/entities/listing.dart';
@@ -111,6 +112,14 @@ class _GroupBuilderView extends StatelessWidget {
                 padding: AppSpacing.screen,
                 children: [
                   _Explainer(theme: theme),
+                  const OneTimeTip(
+                    id: 'group',
+                    icon: Icons.drag_indicator_rounded,
+                    text:
+                        'Drag the handle on the right to put the car you want '
+                        'most at the top.',
+                    padding: EdgeInsets.only(top: AppSpacing.md),
+                  ),
                   if (bids.error != null) ...[
                     AppSpacing.gapMd,
                     ErrorBanner(message: bids.error!),

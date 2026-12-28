@@ -8,6 +8,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/empty_view.dart';
+import '../../../../core/widgets/illustration.dart';
 import '../../../../core/widgets/loading_view.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../domain/entities/bidding.dart';
@@ -16,37 +17,6 @@ import '../cubit/bidding_cubits.dart';
 String _uid(BuildContext context) {
   final auth = context.read<AuthCubit>().state;
   return auth is Authenticated ? auth.user.uid : '';
-}
-
-/// A bell with the number of unread notes, like every app's notification
-/// icon. Opens the Activity inbox.
-class ActivityBell extends StatelessWidget {
-  const ActivityBell({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => sl<ActivityCubit>()..start(_uid(context)),
-      child: BlocBuilder<ActivityCubit, ActivityState>(
-        builder: (context, state) => IconButton(
-          key: const Key('activity-bell'),
-          tooltip: state.unread == 0
-              ? 'Activity'
-              : 'Activity, ${state.unread} new',
-          onPressed: () => context.push(AppRoutes.activity),
-          icon: Badge(
-            isLabelVisible: state.unread > 0,
-            label: Text('${state.unread}'),
-            child: Icon(
-              state.unread > 0
-                  ? Icons.notifications_active_outlined
-                  : Icons.notifications_none_rounded,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// Every note about offers, wins, choices and deposits, newest first.
@@ -75,7 +45,7 @@ class ActivityPage extends StatelessWidget {
               ? const LoadingView()
               : state.items.isEmpty
               ? const EmptyView(
-                  icon: Icons.notifications_none_rounded,
+                  illustration: Illustration.emptyActivity,
                   title: 'Nothing yet',
                   message:
                       'New offers, outbids, wins and deposits show up here.',
@@ -157,7 +127,7 @@ class _ActivityTile extends StatelessWidget {
           ActivityType.depositReleased,
         }.contains(item.type);
         if (goesToOffers) {
-          context.push(AppRoutes.myOffers);
+          context.go(AppRoutes.myOffers);
         } else if (item.listingId != null) {
           context.push(AppRoutes.listing(item.listingId!));
         }

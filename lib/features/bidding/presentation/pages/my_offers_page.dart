@@ -10,6 +10,9 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/empty_view.dart';
 import '../../../../core/widgets/error_banner.dart';
+import '../../../../core/widgets/illustration.dart';
+import '../../../../core/widgets/info_button.dart';
+import '../../../../core/widgets/one_time_tip.dart';
 import '../../../../core/widgets/loading_view.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../listings/domain/bidding_window.dart';
@@ -20,7 +23,6 @@ import '../../../listings/presentation/widgets/window_countdown.dart';
 import '../../domain/bid_rules.dart';
 import '../../domain/entities/bidding.dart';
 import '../cubit/bidding_cubits.dart';
-import 'activity_page.dart';
 
 /// The buyer's side of BidCar: wallet, cars waiting for an answer, wins,
 /// and every car they're bidding on. Opening it settles anything that
@@ -79,13 +81,28 @@ class _MyOffersView extends StatelessWidget {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('My offers'),
-          actions: const [ActivityBell()],
+          actions: const [
+            InfoButton(title: Explain.depositTitle, points: Explain.deposit),
+            InfoButton(
+              title: Explain.groupTitle,
+              points: Explain.group,
+              icon: Icons.layers_outlined,
+            ),
+          ],
         ),
         body: state.loading
             ? const LoadingView()
             : ListView(
                 padding: AppSpacing.screen,
                 children: [
+                  const OneTimeTip(
+                    id: 'my-offers',
+                    icon: Icons.account_balance_wallet_outlined,
+                    text:
+                        'Deposits are only held, not spent. They come back '
+                        "if you don't win.",
+                    padding: EdgeInsets.only(bottom: AppSpacing.md),
+                  ),
                   _WalletCard(
                     wallet: state.wallet,
                     busy: state.busy,
@@ -106,13 +123,13 @@ class _MyOffersView extends StatelessWidget {
                   if (bidding.isEmpty && won.isEmpty) ...[
                     AppSpacing.gapXl,
                     EmptyView(
-                      icon: Icons.gavel_rounded,
+                      illustration: Illustration.emptyOffers,
                       title: 'No offers yet',
                       message:
                           'Find a car you like and make an offer. You can bid '
                           'on one car, or on 2–3 and buy just one.',
                       actionLabel: 'Find a car',
-                      onAction: () => context.push(AppRoutes.listings),
+                      onAction: () => context.go(AppRoutes.listings),
                     ),
                   ],
                   for (final b in bidding) ...[

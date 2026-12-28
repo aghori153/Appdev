@@ -6,6 +6,7 @@ import '../../../../app/router/app_routes.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/empty_view.dart';
+import '../../../../core/widgets/illustration.dart';
 import '../../../../core/widgets/error_view.dart';
 import '../../../../core/widgets/loading_view.dart';
 import '../../../auth/domain/entities/app_user.dart';
@@ -61,7 +62,7 @@ class _MyListingsView extends StatelessWidget {
           onRetry: context.read<RequestsCubit>().start,
         ),
         RequestsLoaded(:final requests) when requests.isEmpty => EmptyView(
-          icon: Icons.fact_check_outlined,
+          illustration: Illustration.emptyListings,
           title: 'No listings yet',
           message:
               'Request an inspection and our inspector will photograph '

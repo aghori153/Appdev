@@ -8,6 +8,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/error_banner.dart';
+import '../../../../core/widgets/illustration.dart';
 import '../../domain/entities/inspection_capture.dart';
 import '../../domain/entities/inspection_request.dart';
 import '../cubit/inspection_capture_cubit.dart';
@@ -411,11 +412,7 @@ class PublishedView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.verified,
-              size: 56,
-              color: AppPalette.of(context).success,
-            ),
+            const IllustrationImage(Illustration.success),
             AppSpacing.gapLg,
             Text('Listing is live', style: theme.textTheme.titleLarge),
             AppSpacing.gapSm,

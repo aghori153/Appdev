@@ -7,6 +7,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/error_banner.dart';
+import '../../../../core/widgets/info_button.dart';
 import '../../../listings/domain/entities/listing.dart';
 import '../../domain/bid_rules.dart';
 import '../cubit/bidding_cubits.dart';
@@ -39,7 +40,20 @@ class BidChoice extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('How do you want to bid?', style: theme.textTheme.titleLarge),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'How do you want to bid?',
+                style: theme.textTheme.titleLarge,
+              ),
+            ),
+            const InfoButton(
+              title: Explain.depositTitle,
+              points: Explain.deposit,
+            ),
+          ],
+        ),
         AppSpacing.gapXs,
         Text(
           'A small deposit shows sellers you mean it. It comes back if you '
@@ -132,21 +146,31 @@ class _WalletLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Row(
+    // A Wrap, so with large text the top-up button moves under the balance
+    // instead of running off the screen.
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: AppSpacing.sm,
       children: [
-        Icon(
-          Icons.account_balance_wallet_outlined,
-          color: short
-              ? AppPalette.of(context).warning
-              : theme.colorScheme.primary,
-        ),
-        AppSpacing.gapSm,
-        Expanded(
-          child: Text(
-            'Wallet: ${Formatters.pkr(balance)}',
-            key: const Key('wallet-balance'),
-            style: theme.textTheme.titleSmall,
-          ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.account_balance_wallet_outlined,
+              color: short
+                  ? AppPalette.of(context).warning
+                  : theme.colorScheme.primary,
+            ),
+            AppSpacing.gapSm,
+            Flexible(
+              child: Text(
+                'Wallet: ${Formatters.pkr(balance)}',
+                key: const Key('wallet-balance'),
+                style: theme.textTheme.titleSmall,
+              ),
+            ),
+          ],
         ),
         TextButton.icon(
           key: const Key('top-up'),

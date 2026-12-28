@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/app_routes.dart';
 import '../../../../core/di/injection.dart';
+import '../../../../core/widgets/one_time_tip.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -180,6 +181,14 @@ class _OverviewTab extends StatelessWidget {
           ),
           AppSpacing.gapLg,
         ],
+        const OneTimeTip(
+          id: 'spin',
+          icon: Icons.touch_app_outlined,
+          text:
+              'Drag sideways to turn the car, pinch to zoom, and tap a '
+              'coloured dot to see damage up close.',
+          padding: EdgeInsets.only(bottom: AppSpacing.md),
+        ),
         SpinStage(listing: l, preload: preloadSpin),
         AppSpacing.gapXl,
         Text(l.title, style: theme.textTheme.headlineSmall),
@@ -528,7 +537,7 @@ class _OfferBar extends StatelessWidget {
       // The seller accepted this buyer's offer; they choose in My offers.
       button = FilledButton(
         key: const Key('decide-now'),
-        onPressed: () => context.push(AppRoutes.myOffers),
+        onPressed: () => context.go(AppRoutes.myOffers),
         child: const Text('Decide now'),
       );
     } else {

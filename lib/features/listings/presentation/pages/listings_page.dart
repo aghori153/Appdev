@@ -6,6 +6,8 @@ import '../../../../app/router/app_routes.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/empty_view.dart';
+import '../../../../core/widgets/illustration.dart';
+import '../../../../core/widgets/one_time_tip.dart';
 import '../../../../core/widgets/error_view.dart';
 import '../../../../core/widgets/skeleton.dart';
 import '../../domain/listing_filter.dart';
@@ -118,7 +120,7 @@ class _ListingsViewState extends State<_ListingsView> {
                     context.read<ListingsBloc>().add(const ListingsRetried()),
               ),
               ListingsStatus.loaded when state.isEmptyMarket => EmptyView(
-                icon: Icons.directions_car_outlined,
+                illustration: Illustration.emptyListings,
                 title: 'No cars listed yet',
                 message:
                     'Inspected cars will appear here as soon as they '
@@ -127,7 +129,7 @@ class _ListingsViewState extends State<_ListingsView> {
                 onAction: () => context.push(AppRoutes.spinPreview),
               ),
               ListingsStatus.loaded when state.hasNoMatches => EmptyView(
-                icon: Icons.search_off_rounded,
+                illustration: Illustration.emptyOffers,
                 title: 'No cars match',
                 message: 'Try fewer words, or clear the filters.',
                 actionLabel: 'Clear search and filters',
@@ -158,34 +160,47 @@ class _Results extends StatelessWidget {
       separatorBuilder: (_, _) => AppSpacing.gapLg,
       itemBuilder: (context, i) {
         if (i == 0) {
-          return Row(
+          return Column(
             children: [
-              Text(
-                '$count ${count == 1 ? 'car' : 'cars'}',
-                key: const Key('listings-count'),
-                style: theme.textTheme.titleSmall,
+              const OneTimeTip(
+                id: 'search',
+                icon: Icons.lightbulb_outline_rounded,
+                text:
+                    'Search like you talk: "civic under 50 lakh" or '
+                    '"automatic lahore".',
+                padding: EdgeInsets.only(bottom: AppSpacing.md),
               ),
-              const Spacer(),
-              PopupMenuButton<ListingSort>(
-                key: const Key('listings-sort'),
-                tooltip: 'Sort',
-                initialValue: state.filter.sort,
-                onSelected: (sort) =>
-                    context.read<ListingsBloc>().add(ListingsSortChanged(sort)),
-                itemBuilder: (_) => [
-                  for (final sort in ListingSort.values)
-                    PopupMenuItem(value: sort, child: Text(sort.label)),
-                ],
-                child: Row(
-                  children: [
-                    const Icon(Icons.sort_rounded, size: 18),
-                    AppSpacing.gapXs,
-                    Text(
-                      state.filter.sort.label,
-                      style: theme.textTheme.labelLarge,
+              Row(
+                children: [
+                  Text(
+                    '$count ${count == 1 ? 'car' : 'cars'}',
+                    key: const Key('listings-count'),
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  const Spacer(),
+                  PopupMenuButton<ListingSort>(
+                    key: const Key('listings-sort'),
+                    tooltip: 'Sort',
+                    initialValue: state.filter.sort,
+                    onSelected: (sort) => context.read<ListingsBloc>().add(
+                      ListingsSortChanged(sort),
                     ),
-                  ],
-                ),
+                    itemBuilder: (_) => [
+                      for (final sort in ListingSort.values)
+                        PopupMenuItem(value: sort, child: Text(sort.label)),
+                    ],
+                    child: Row(
+                      children: [
+                        const Icon(Icons.sort_rounded, size: 18),
+                        AppSpacing.gapXs,
+                        Text(
+                          state.filter.sort.label,
+                          style: theme.textTheme.labelLarge,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ],
           );

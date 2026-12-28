@@ -5,6 +5,7 @@ import '../../../../core/di/injection.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../../core/widgets/info_button.dart';
 import '../../../listings/domain/bidding_window.dart';
 import '../../../listings/domain/entities/listing.dart';
 import '../../domain/entities/offer.dart';
@@ -32,8 +33,15 @@ class OfferHistory extends StatelessWidget {
       key: const Key('offer-history'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Offers', style: theme.textTheme.titleMedium),
-        AppSpacing.gapSm,
+        Row(
+          children: [
+            Expanded(child: Text('Offers', style: theme.textTheme.titleMedium)),
+            const InfoButton(
+              title: Explain.biddingTitle,
+              points: Explain.bidding,
+            ),
+          ],
+        ),
         switch (state) {
           OffersLoading() => const LinearProgressIndicator(),
           OffersFailure(:final message) => Text(message),

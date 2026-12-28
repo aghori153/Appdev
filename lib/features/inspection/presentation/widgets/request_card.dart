@@ -39,16 +39,19 @@ class RequestCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: Padding(
+        child: Container(
+          width: double.infinity,
           padding: const EdgeInsets.all(AppSpacing.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
+              // Wraps: with large text the status moves under the title.
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Expanded(
-                    child: Text(car.title, style: theme.textTheme.titleMedium),
-                  ),
+                  Text(car.title, style: theme.textTheme.titleMedium),
                   StatusChip(
                     status: request.status,
                     text: statusText ?? request.status.label,
