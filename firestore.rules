@@ -1,0 +1,67 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function myBooking() {
+      return /databases/$(database)/documents/bookings/$(request.auth.uid);
+    }
+
+    function lockerAfter(lockerId) {
+      return getAfter(/databases/$(database)/documents/lockers/$(lockerId)).data;
+    }
+
+    function isNewLocker(lockerId) {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['lockerNumber', 'status', 'bookedBy'])
+        && data.lockerNumber is int
+        && data.lockerNumber >= 1 && data.lockerNumber <= 12
+        && lockerId == string(data.lockerNumber)
+        && data.status == 'available'
+        && data.bookedBy == null;
+    }
+
+    function onlyChangesBooking() {
+      return request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'bookedBy']);
+    }
+
+    function isBooking(lockerId) {
+      return resource.data.status == 'available'
+        && request.resource.data.status == 'booked'
+        && request.resource.data.bookedBy == request.auth.uid
+        && !exists(myBooking())
+        && getAfter(myBooking()).data.lockerId == lockerId;
+    }
+
+    function isRelease() {
+      return resource.data.bookedBy == request.auth.uid
+        && request.resource.data.status == 'available'
+        && request.resource.data.bookedBy == null
+        && !existsAfter(myBooking());
+    }
+
+    match /lockers/{lockerId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && isNewLocker(lockerId);
+      allow update: if signedIn() && onlyChangesBooking()
+        && (isBooking(lockerId) || isRelease());
+    }
+
+    match /bookings/{userId} {
+      allow read: if signedIn() && request.auth.uid == userId;
+      allow create: if signedIn() && request.auth.uid == userId
+        && request.resource.data.keys()
+            .hasOnly(['lockerId', 'userId', 'bookedAt'])
+        && request.resource.data.userId == userId
+        && request.resource.data.bookedAt == request.time
+        && lockerAfter(request.resource.data.lockerId).bookedBy == userId;
+      allow delete: if signedIn() && request.auth.uid == userId
+        && lockerAfter(resource.data.lockerId).bookedBy != userId;
+    }
+  }
+}
