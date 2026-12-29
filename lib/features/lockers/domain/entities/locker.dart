@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 enum LockerStatus { available, booked }
+
 class Locker extends Equatable {
   const Locker({
     required this.id,
@@ -17,7 +18,6 @@ class Locker extends Equatable {
   bool get isAvailable => status == LockerStatus.available;
 
   bool isHeldBy(String userId) => bookedBy == userId;
-
 
   @override
   List<Object?> get props => [id, number, status, bookedBy];

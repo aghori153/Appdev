@@ -1,5 +1,5 @@
 class AppConstants {
   AppConstants._();
 
-  static const String appName = 'App Name';
+  static const String appName = 'Campus Locker Booking';
 }

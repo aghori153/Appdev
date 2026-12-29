@@ -29,16 +29,17 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-  expect(find.byType(LockerCard), findsNWidgets(3));
+
+    expect(find.byType(LockerCard), findsNWidgets(3));
     expect(find.text('Available'), findsOneWidget);
- expect(find.text('Booked by you'), findsOneWidget);
+    expect(find.text('Booked by you'), findsOneWidget);
     expect(find.text('Booked by someone else'), findsOneWidget);
     expect(find.text('Book'), findsOneWidget);
-  expect(find.text('Release'), findsOneWidget);
-  await expectLater(
-  find.byType(LockersPage),
-  matchesGoldenFile('goldens/lockers_loaded.png'),
-);
-   });
-}
+    expect(find.text('Release'), findsOneWidget);
 
+    await expectLater(
+      find.byType(LockersPage),
+      matchesGoldenFile('goldens/lockers_loaded.png'),
+    );
+  });
+}
