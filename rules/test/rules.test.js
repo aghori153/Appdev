@@ -602,3 +602,155 @@ describe('renewing and re-inspection', () => {
     await assertFails(updateDoc(doc(as('s1'), 'listings', 'closed'), { status: 'withdrawn' }));
   });
 });
+
+describe('managers', () => {
+  const inspector = (uid) => ({ email: `${uid}@bidcar.test`, name: uid, role: 'inspector' });
+
+  beforeEach(async () => {
+    await seed(async (db) => {
+      await setDoc(doc(db, 'users', 'boss'), { email: 'boss@bidcar.test', name: 'Boss', role: 'manager' });
+      await setDoc(doc(db, 'users', 'boss2'), { email: 'boss2@bidcar.test', name: 'Boss 2', role: 'manager' });
+      await setDoc(doc(db, 'users', 'insp2'), inspector('insp2'));
+    });
+  });
+
+  it('nobody can become or make a manager through the app', async () => {
+    await assertFails(
+      setDoc(doc(as('new'), 'users', 'new'), {
+        email: 'new@bidcar.test', name: 'New', role: 'manager', createdAt: serverTimestamp(),
+      }),
+    );
+    await assertFails(updateDoc(doc(as('b1'), 'users', 'b1'), { role: 'manager' }));
+    await assertFails(updateDoc(doc(as('insp'), 'users', 'insp'), { role: 'manager' }));
+    await assertFails(updateDoc(doc(as('boss'), 'users', 'b1'), { role: 'manager' }));
+    await assertFails(app.addInspector(as('boss'), 'x1', 'boss', { role: 'manager' }));
+  });
+
+  it('a manager adds an inspector; nobody else can', async () => {
+    await assertSucceeds(app.addInspector(as('boss'), 'x1', 'boss'));
+    await assertFails(app.addInspector(as('b1'), 'x2', 'b1'));
+    await assertFails(app.addInspector(as('insp'), 'x2', 'insp'));
+    await assertFails(app.addInspector(as('boss'), 'x2', 'boss', { mustChangePassword: false }));
+  });
+
+  it("can't turn a member into an inspector", async () => {
+    await assertFails(updateDoc(doc(as('boss'), 'users', 'b1'), { role: 'inspector' }));
+    await assertFails(app.addInspector(as('boss'), 'b1', 'boss'));
+  });
+
+  it('a new inspector works only after changing the password', async () => {
+    await app.addInspector(as('boss'), 'x1', 'boss');
+    const id = await app.requestInspection(as('s1'), 's1', 'Seller');
+    await assertFails(app.claim(as('x1'), id, 'x1', 'New'));
+    await assertSucceeds(updateDoc(doc(as('x1'), 'users', 'x1'), { mustChangePassword: false }));
+    await assertSucceeds(app.claim(as('x1'), id, 'x1', 'New'));
+  });
+
+  it('only managers list everyone', async () => {
+    const people = (db, role) => getDocs(query(collection(db, 'users'), where('role', '==', role)));
+    await assertSucceeds(people(as('boss'), 'inspector'));
+    await assertSucceeds(getDocs(collection(as('boss'), 'users')));
+    await assertFails(people(as('insp'), 'inspector'));
+    await assertFails(getDocs(collection(as('b1'), 'users')));
+  });
+
+  it('a suspended member can read but not trade, until restored', async () => {
+    await assertSucceeds(app.setSuspended(as('boss'), 'b1', true, 'Fake offers'));
+    await assertFails(app.createBid(as('b1'), 'b1', ['cityA']));
+    await assertFails(app.requestInspection(as('b1'), 'b1', 'B1'));
+    await assertSucceeds(getDoc(doc(as('b1'), 'users', 'b1')));
+    await assertFails(updateDoc(doc(as('b1'), 'users', 'b1'), { suspended: false }));
+    await assertSucceeds(app.setSuspended(as('boss'), 'b1', false));
+    await assertSucceeds(app.createBid(as('b1'), 'b1', ['cityA']));
+  });
+
+  it('suspending mid-bid stops new offers and accepting', async () => {
+    await app.createBid(as('b1'), 'b1', ['cityA']);
+    await app.createBid(as('b2'), 'b2', ['cityA']);
+    const offerId = await app.placeOffer(as('b2'), { listingId: 'cityA', buyerId: 'b2', amount: 2600000 });
+    await app.setSuspended(as('boss'), 'b1', true, 'x');
+    await app.setSuspended(as('boss'), 's1', true, 'x');
+    await assertFails(app.placeOffer(as('b1'), { listingId: 'cityA', buyerId: 'b1', amount: 2700000 }));
+    await assertFails(app.acceptOffer(as('s1'), { listingId: 'cityA', offerId, sellerId: 's1' }));
+  });
+
+  it("can't suspend themselves or another manager; others can't suspend", async () => {
+    await assertFails(app.setSuspended(as('boss'), 'boss', true, 'x'));
+    await assertFails(app.setSuspended(as('boss'), 'boss2', true, 'x'));
+    await assertFails(updateDoc(doc(as('insp'), 'users', 'b1'), { suspended: true }));
+    await assertFails(updateDoc(doc(as('b1'), 'users', 'b2'), { suspended: true }));
+  });
+
+  it('a deactivated inspector loses the queue and their cars go back', async () => {
+    const id = await app.requestInspection(as('s1'), 's1', 'Seller');
+    await app.claim(as('insp'), id, 'insp', 'Insp');
+    await assertSucceeds(app.setSuspended(as('boss'), 'insp', true));
+    assert.equal((await read(`inspectionRequests/${id}`)).inspectorId, null);
+    await assertFails(app.claim(as('insp'), id, 'insp', 'Insp'));
+    await assertSucceeds(app.claim(as('insp2'), id, 'insp2', 'I2'));
+  });
+
+  it('assigns, moves and releases a request', async () => {
+    const id = await app.requestInspection(as('s1'), 's1', 'Seller');
+    await assertSucceeds(app.assign(as('boss'), id, 'insp', 'Insp'));
+    await assertFails(app.claim(as('insp2'), id, 'insp2', 'I2').catch(() => updateDoc(
+      doc(as('insp2'), 'inspectionRequests', id),
+      { status: 'inProgress', inspectorId: 'insp2', inspectorName: 'I2' },
+    )));
+    await assertSucceeds(app.claim(as('insp'), id, 'insp', 'Insp'));
+    await assertSucceeds(app.assign(as('boss'), id, 'insp2', 'I2'));
+    // The first inspector can no longer publish it.
+    await assertFails(app.publish(as('insp'), id, app.listingData('s1', 3000000)));
+    await assertSucceeds(app.assign(as('boss'), id, null, null));
+  });
+
+  it("can't assign to a member or a deactivated inspector, or once published", async () => {
+    const id = await app.requestInspection(as('s1'), 's1', 'Seller');
+    await assertFails(app.assign(as('boss'), id, 'b1', 'B1'));
+    await app.setSuspended(as('boss'), 'insp2', true);
+    await assertFails(app.assign(as('boss'), id, 'insp2', 'I2'));
+    await assertFails(app.assign(as('insp'), id, 'insp', 'Insp'));
+    await app.claim(as('insp'), id, 'insp', 'Insp');
+    await app.publish(as('insp'), id, app.listingData('s1', 3000000));
+    await assertFails(
+      updateDoc(doc(as('boss'), 'inspectionRequests', id), { status: 'pending', inspectorId: null, inspectorName: null }),
+    );
+  });
+
+  it('takes a live listing down and tells the seller; deposits come back', async () => {
+    const bidId = await app.createBid(as('b1'), 'b1', ['cityA']);
+    await app.placeOffer(as('b1'), { listingId: 'cityA', buyerId: 'b1', amount: 2600000 });
+    await assertSucceeds(app.takeDown(as('boss'), 'cityA', 'Wrong papers'));
+    assert.equal((await read('listings/cityA')).status, 'withdrawn');
+    await assertSucceeds(app.settle(as('b1'), { bidId, buyerId: 'b1' }));
+    assert.equal((await read('wallets/b1')).balance, 500000);
+  });
+
+  it("can't take down a sold or held car, and others can't at all", async () => {
+    await seed(async (db) => {
+      await setDoc(doc(db, 'listings', 'gone'), app.listingData('s1', 3000000, { status: 'sold' }));
+      await setDoc(doc(db, 'listings', 'held'), app.listingData('s1', 3000000, { reservedFor: 'b1', reservedUntil: HOUR }));
+    });
+    await assertFails(app.takeDown(as('boss'), 'gone', 'x'));
+    await assertFails(app.takeDown(as('boss'), 'held', 'x'));
+    await assertFails(app.takeDown(as('b1'), 'cityA', 'x'));
+    await assertFails(app.takeDown(as('s2'), 'cityA', 'x'));
+  });
+
+  it("managers don't trade or edit prices, offers and wallets", async () => {
+    await seed((db) => setDoc(doc(db, 'wallets', 'boss'), { balance: 500000, held: 0, ref: null }));
+    await assertFails(app.createBid(as('boss'), 'boss', ['cityA']));
+    await assertFails(app.requestInspection(as('boss'), 'boss', 'Boss'));
+    await assertFails(updateDoc(doc(as('boss'), 'listings', 'cityA'), { askingPrice: 100000 }));
+    await assertFails(updateDoc(doc(as('boss'), 'wallets', 'b1'), { balance: 0 }));
+    await assertFails(getDoc(doc(as('boss'), 'wallets', 'b1')));
+  });
+
+  it('members can\'t send a fake "taken down" note', async () => {
+    await assertFails(
+      addDoc(collection(as('b1'), 'users', 's1', 'activity'), {
+        type: 'takenDown', title: 'x', body: 'y', listingId: 'cityA', read: false, createdAt: serverTimestamp(),
+      }),
+    );
+  });
+});

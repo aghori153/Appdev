@@ -30,12 +30,46 @@ service cloud.firestore {
       return request.auth.uid;
     }
 
-    // Inspectors are staff: an admin sets role: 'inspector' on their
-    // users document in the Firebase console. Members can't (see users).
-    function isInspector() {
+    function userPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    // Staff who can work: the right role, not deactivated, and past the
+    // password the manager was shown.
+    function isStaff(role) {
       return signedIn()
-        && exists(/databases/$(database)/documents/users/$(me()))
-        && get(/databases/$(database)/documents/users/$(me())).data.role == 'inspector';
+        && exists(userPath(me()))
+        && worksAs(get(userPath(me())).data, role);
+    }
+
+    function worksAs(u, role) {
+      return u.role == role
+        && u.get('suspended', false) == false
+        && u.get('mustChangePassword', false) == false;
+    }
+
+    // Inspectors are created by a manager (see users). Members never
+    // become inspectors.
+    function isInspector() {
+      return isStaff('inspector');
+    }
+
+    // Managers are made only in the Firebase console, which skips these
+    // rules. Nothing here lets the app create one.
+    function isManager() {
+      return isStaff('manager');
+    }
+
+    // Allowed to buy and sell: not suspended, and not staff. (An account
+    // whose profile isn't written yet has nothing to check.)
+    function canTrade() {
+      return signedIn()
+        && (!exists(userPath(me())) || tradesAs(get(userPath(me())).data));
+    }
+
+    function tradesAs(u) {
+      return u.get('suspended', false) == false
+        && !(u.role in ['inspector', 'manager']);
     }
 
     // Paths
@@ -157,10 +191,15 @@ service cloud.firestore {
     // Users
 
     match /users/{uid} {
-      allow get: if signedIn() && me() == uid;
+      // Managers supervise everyone, so they can see every profile.
+      allow get: if signedIn() && (me() == uid || isManager());
+      allow list: if isManager();
 
-      // Everyone signs up as a member. Only an admin makes an inspector.
-      allow create: if signedIn()
+      allow create: if signsUp() || managerAddsInspector();
+
+      // Everyone signs up as a member.
+      function signsUp() {
+        return signedIn()
         && me() == uid
         && incoming().keys().hasOnly(['email', 'name', 'role', 'createdAt'])
         && incoming().role == 'user'
@@ -169,13 +208,55 @@ service cloud.firestore {
         && incoming().name.size() <= 80
         && incoming().email.lower() == request.auth.token.email.lower()
         && incoming().createdAt == request.time;
+      }
+
+      // A new profile for a new login. The role is fixed here, so a manager
+      // can't make another manager.
+      function managerAddsInspector() {
+        let d = incoming();
+        return isManager()
+          && me() != uid
+          && d.keys().hasOnly(['email', 'name', 'role', 'createdAt',
+                               'mustChangePassword', 'createdBy'])
+          && d.role == 'inspector'
+          && d.mustChangePassword == true
+          && d.createdBy == me()
+          && d.name is string && d.name.size() > 0 && d.name.size() <= 80
+          && d.email is string && d.email.size() <= 254
+          && d.createdAt == request.time;
+      }
 
       allow update: if signedIn()
-        && me() == uid
-        && changed().hasOnly(['name'])
-        && incoming().name is string
-        && incoming().name.size() > 0
-        && incoming().name.size() <= 80;
+        && (renamesSelf() || passwordChanged() || managerSuspends());
+
+      function renamesSelf() {
+        return me() == uid
+          && changed().hasOnly(['name'])
+          && incoming().name is string
+          && incoming().name.size() > 0
+          && incoming().name.size() <= 80;
+      }
+
+      // The inspector replaced the generated password. (Rules can't see
+      // passwords; the app changes it first, then clears this.)
+      function passwordChanged() {
+        return me() == uid
+          && changed().hasOnly(['mustChangePassword'])
+          && incoming().mustChangePassword == false;
+      }
+
+      // Suspend or restore a member or inspector: never themselves, never
+      // another manager, and never the role.
+      function managerSuspends() {
+        return isManager()
+          && me() != uid
+          && resource.data.role != 'manager'
+          && changed().hasOnly(['suspended', 'suspendedReason'])
+          && incoming().suspended is bool
+          && (incoming().get('suspendedReason', null) == null
+              || (incoming().suspendedReason is string
+                  && incoming().suspendedReason.size() <= 200));
+      }
 
       match /favourites/{listingId} {
         allow read, delete: if signedIn() && me() == uid;
@@ -198,14 +279,16 @@ service cloud.firestore {
 
         allow create: if signedIn()
           && validNote()
-          && (me() == uid || noteAboutSharedCar(uid));
+          && (incoming().type == 'takenDown'
+              ? isManager()
+              : (me() == uid || noteAboutSharedCar(uid)));
 
         function validNote() {
           let d = incoming();
           return d.keys().hasOnly(['type', 'title', 'body', 'listingId', 'read', 'createdAt'])
             && d.keys().hasAll(['type', 'title', 'body', 'read', 'createdAt'])
             && d.type in ['newOffer', 'outbid', 'won', 'chooseCar', 'buyerChose',
-                          'renewed', 'depositReleased', 'sold']
+                          'renewed', 'depositReleased', 'sold', 'takenDown']
             && d.title is string && d.title.size() <= 120
             && d.body is string && d.body.size() <= 400
             && d.read == false
@@ -230,16 +313,33 @@ service cloud.firestore {
     match /inspectionRequests/{requestId} {
       // A missing document reveals nothing (re-inspection checks for one).
       allow get: if signedIn()
-        && (resource == null || resource.data.sellerId == me() || isInspector());
+        && (resource == null || resource.data.sellerId == me()
+            || isInspector() || isManager());
 
-      // "My listings" asks for sellerId == me; the queue is for inspectors.
-      allow list: if signedIn() && (resource.data.sellerId == me() || isInspector());
+      // "My listings" asks for sellerId == me; the queue is for staff.
+      allow list: if signedIn()
+        && (resource.data.sellerId == me() || isInspector() || isManager());
 
-      allow create: if signedIn()
+      allow create: if canTrade()
         && validNewRequest()
         && (!('reinspectionOf' in incoming()) || reinspectionOk(incoming().reinspectionOf));
 
-      allow update: if isInspector() && (claimOk() || publishOk());
+      allow update: if (isInspector() && (claimOk() || publishOk()))
+        || (isManager() && assignOk());
+
+      // Given to a working inspector, or put back in the queue. Either way
+      // it's waiting again until that inspector starts it.
+      function assignOk() {
+        let d = incoming();
+        return changed().hasOnly(['status', 'inspectorId', 'inspectorName'])
+          && resource.data.status != 'published'
+          && d.status == 'pending'
+          && (d.inspectorId == null
+              ? d.inspectorName == null
+              : (d.inspectorName is string
+                 && get(userPath(d.inspectorId)).data.role == 'inspector'
+                 && get(userPath(d.inspectorId)).data.get('suspended', false) == false));
+      }
 
       function validNewRequest() {
         let d = incoming();
@@ -291,7 +391,23 @@ service cloud.firestore {
       // Published by inspectors (and the demo button, also inspectors).
       allow create: if isInspector() && validListing();
 
-      allow update: if signedIn() && listingMove();
+      allow update: if (canTrade() && listingMove())
+        || (isInspector() && validListing())
+        || (isManager() && takenDown());
+
+      // Off BidCar, with the reason for the seller. Not while a buyer has
+      // 24 hours to choose it, and not after it's sold: someone is owed it.
+      function takenDown() {
+        let o = resource.data;
+        let d = incoming();
+        return changed().hasOnly(['status', 'takenDownReason'])
+          && o.status == 'live'
+          && reservation(o) == null
+          && d.status == 'withdrawn'
+          && d.takenDownReason is string
+          && d.takenDownReason.size() > 0
+          && d.takenDownReason.size() <= 200;
+      }
 
       // The changed fields are worked out once (let) and passed to each move.
       function listingMove() {
@@ -303,8 +419,7 @@ service cloud.firestore {
           || topOfferReplaced()
           || buyerTakesReservedCar()
           || buyerLetsReservedCarGo()
-          || winnerBacksOut()
-          || (isInspector() && validListing());
+          || winnerBacksOut();
       }
 
       allow delete: if false;
@@ -604,7 +719,7 @@ service cloud.firestore {
       // "My offers" asks for buyerId == me.
       allow list: if signedIn() && resource.data.buyerId == me();
 
-      allow create: if signedIn() && newBidOk();
+      allow create: if canTrade() && newBidOk();
 
       allow update: if signedIn() && bidMove();
 

@@ -5,6 +5,7 @@
 //   lib/features/listings/data/datasources/listings_remote_data_source.dart
 //   lib/features/offers/data/datasources/offers_remote_data_source.dart
 //   lib/features/bidding/data/datasources/bidding_remote_data_source.dart
+//   lib/features/management/data/datasources/management_remote_data_source.dart
 
 import {
   Timestamp,
@@ -507,4 +508,56 @@ export function finishWon(db, { bidId, buyerId, backOut }) {
 
 export function markRead(db, uid, id) {
   return updateDoc(doc(db, 'users', uid, 'activity', id), { read: true });
+}
+
+// Management
+
+export function addInspector(db, uid, managerId, extra = {}) {
+  return setDoc(doc(db, 'users', uid), {
+    email: `${uid}@bidcar.test`,
+    name: 'New Inspector',
+    role: 'inspector',
+    createdAt: serverTimestamp(),
+    mustChangePassword: true,
+    createdBy: managerId,
+    ...extra,
+  });
+}
+
+// Deactivating an inspector also puts their open cars back in the queue.
+export async function setSuspended(db, uid, suspended, reason = null) {
+  const batch = writeBatch(db).update(doc(db, 'users', uid), {
+    suspended,
+    suspendedReason: suspended ? reason : null,
+  });
+  if (suspended) {
+    const held = await getDocs(
+      query(collection(db, 'inspectionRequests'), where('inspectorId', '==', uid)),
+    );
+    for (const d of held.docs) {
+      if (d.data().status !== 'published') {
+        batch.update(d.ref, { status: 'pending', inspectorId: null, inspectorName: null });
+      }
+    }
+  }
+  await batch.commit();
+}
+
+export function assign(db, requestId, inspectorId, inspectorName) {
+  const ref = doc(db, 'inspectionRequests', requestId);
+  return runTransaction(db, async (tx) => {
+    const r = (await tx.get(ref)).data();
+    if (r.status === 'published') throw new Error('published');
+    tx.update(ref, { status: 'pending', inspectorId, inspectorName });
+  });
+}
+
+export function takeDown(db, listingId, reason) {
+  const ref = doc(db, 'listings', listingId);
+  return runTransaction(db, async (tx) => {
+    const l = (await tx.get(ref)).data();
+    tx.update(ref, { status: 'withdrawn', takenDownReason: reason });
+    const [n, d] = note(db, l.sellerId, 'takenDown', 'Your Honda City was taken down', reason, listingId);
+    tx.set(n, d);
+  });
 }
