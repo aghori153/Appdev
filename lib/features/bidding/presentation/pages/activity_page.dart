@@ -84,6 +84,7 @@ class _ActivityTile extends StatelessWidget {
         palette.success,
       ),
       ActivityType.sold => (Icons.sell_outlined, scheme.primary),
+      ActivityType.takenDown => (Icons.gpp_bad_outlined, scheme.error),
     };
   }
 

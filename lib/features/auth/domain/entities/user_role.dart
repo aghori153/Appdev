@@ -6,17 +6,21 @@ enum UserRole {
   user('Member', 'Buy and sell inspected cars'),
 
   /// BidCar staff: inspects cars and publishes listings. Never chosen at
-  /// sign-up; set by an admin in the Firebase console.
-  inspector('Inspector', 'Inspect cars and publish listings');
+  /// sign-up; a manager creates these accounts.
+  inspector('Inspector', 'Inspect cars and publish listings'),
+
+  /// BidCar staff: supervises inspectors, members and listings, and doesn't
+  /// trade. Created only in the Firebase console, never by the app.
+  manager('Manager', 'Supervise inspectors, members and listings');
 
   const UserRole(this.label, this.description);
 
   final String label;
   final String description;
 
-  /// Parses a stored value. Anything other than `inspector` is a general
+  /// Parses a stored value. Anything other than a staff role is a general
   /// user, including accounts made when BidCar still had separate buyer and
   /// seller roles, and unknown values (fewest permissions).
   static UserRole fromName(String? value) =>
-      value == inspector.name ? inspector : user;
+      values.firstWhere((r) => r.name == value, orElse: () => user);
 }

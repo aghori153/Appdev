@@ -44,6 +44,7 @@ abstract final class ListingModel {
       reservedUntil: map['reservedUntil'] == null
           ? null
           : _date(map['reservedUntil']),
+      takenDownReason: map['takenDownReason'] as String?,
       publishedAt: _date(map['publishedAt']),
       exteriorFrames: _strings(map['exteriorFrames']),
       interiorFrames: _strings(map['interiorFrames']),

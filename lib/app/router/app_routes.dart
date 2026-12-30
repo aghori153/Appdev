@@ -10,7 +10,14 @@ abstract final class AppRoutes {
   static const login = '/login';
   static const signUp = '/signup';
 
-  /// Home: search and selling for members, the queue for inspectors.
+  /// A new inspector replacing the generated password.
+  static const setPassword = '/set-password';
+
+  /// What a suspended account sees instead of the app.
+  static const suspended = '/suspended';
+
+  /// Home: search and selling for members, the queue for inspectors, the
+  /// office for managers.
   static const home = '/';
 
   /// Search results. Takes the search text as `?q=`.

@@ -10,7 +10,8 @@ import '../../features/bidding/presentation/cubit/bidding_cubits.dart';
 /// The bottom bar around a member's five main screens. Each tab keeps its
 /// own history and scroll position ([StatefulNavigationShell] keeps every
 /// tab alive in an IndexedStack), like the bottom bars of Daraz or OLX.
-/// Inspectors work from a single queue, so they get no bar.
+/// Staff don't buy or sell, so they don't get this bar: inspectors work from
+/// a single queue, and managers have their own tabs.
 class AppShell extends StatelessWidget {
   const AppShell({super.key, required this.shell});
 
@@ -22,7 +23,7 @@ class AppShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthCubit>().state;
-    if (auth is! Authenticated || auth.user.role == UserRole.inspector) {
+    if (auth is! Authenticated || auth.user.role != UserRole.user) {
       return shell;
     }
     return BlocProvider(

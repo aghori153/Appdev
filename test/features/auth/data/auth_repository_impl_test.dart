@@ -160,6 +160,35 @@ void main() {
       await expectation;
     });
 
+    test('a suspension reaches the app while it is open', () async {
+      await repository.signUp(
+        name: 'Ali Khan',
+        email: 'ali@example.com',
+        password: 'secret123',
+      );
+      final uid = auth.currentUser!.uid;
+      final users = <AppUser?>[];
+      final sub = repository.watchAuthState().listen(users.add);
+      await pumpEventQueue();
+      expect(users.last?.suspended, isFalse);
+
+      await firestore.collection('users').doc(uid).update({
+        'suspended': true,
+        'suspendedReason': 'Fake offers',
+      });
+      await pumpEventQueue();
+      expect(users.last?.suspended, isTrue);
+      expect(users.last?.suspendedReason, 'Fake offers');
+
+      // After logging out, the old profile can't come through any more.
+      await repository.signOut();
+      await pumpEventQueue();
+      await firestore.collection('users').doc(uid).update({'name': 'X'});
+      await pumpEventQueue();
+      expect(users.last, isNull);
+      await sub.cancel();
+    });
+
     test('signOut clears the current user', () async {
       await repository.signUp(
         name: 'Ali Khan',
@@ -172,6 +201,53 @@ void main() {
         await repository.currentUser(),
         const Right<Failure, AppUser?>(null),
       );
+    });
+  });
+
+  group('changePassword', () {
+    setUp(() async {
+      auth = MockFirebaseAuth(
+        signedIn: true,
+        mockUser: MockUser(uid: 'i1', email: 'bilal@bidcar.pk'),
+      );
+      await firestore.collection('users').doc('i1').set({
+        'name': 'Bilal',
+        'email': 'bilal@bidcar.pk',
+        'role': 'inspector',
+        'mustChangePassword': true,
+      });
+      repository = AuthRepositoryImpl(
+        AuthRemoteDataSource(auth: auth, firestore: firestore),
+      );
+    });
+
+    Future<bool> flag() async =>
+        (await firestore.collection('users').doc('i1').get())
+                .data()!['mustChangePassword']
+            as bool;
+
+    test('changes it, then clears the flag', () async {
+      final result = await repository.changePassword(
+        current: 'Temp1234pass',
+        next: 'my-own-secret',
+      );
+      expect(result.isRight(), isTrue);
+      expect(await flag(), isFalse);
+    });
+
+    test('a wrong temporary password changes nothing', () async {
+      whenCalling(Invocation.method(#reauthenticateWithCredential, null))
+          .on(auth.currentUser!)
+          .thenThrow(FirebaseAuthException(code: 'wrong-password'));
+      final result = await repository.changePassword(
+        current: 'nope-nope',
+        next: 'my-own-secret',
+      );
+      expect(
+        result.getLeft().toNullable()?.message,
+        'The temporary password is not right.',
+      );
+      expect(await flag(), isTrue);
     });
   });
 

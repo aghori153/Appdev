@@ -106,7 +106,7 @@ class _MemberRequestCard extends StatelessWidget {
           InspectionStatus.inProgress =>
             '${request.inspectorName ?? 'An inspector'} is photographing '
                 'your car.',
-          InspectionStatus.published => 'Buyers can see your car. Tap to view.',
+          InspectionStatus.published => 'Published. Tap to see your listing.',
         },
       ],
       // A live car shows where its bidding stands and what to do next:

@@ -163,15 +163,22 @@ class _QueueCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final mine = request.inspectorId != null && request.inspectorId == me?.uid;
     final taken = request.inspectorId != null && !mine;
+    final assigned = request.status == InspectionStatus.pending;
     final car = request.car;
     return RequestCard(
       key: Key('queue-${request.id}'),
       request: request,
-      statusText: mine
-          ? "You're inspecting"
-          : taken
-          ? '${request.inspectorName ?? 'Someone'} is inspecting'
-          : null,
+      // Still "pending" with an inspector's name: a manager assigned it and
+      // the inspection hasn't started.
+      statusText: switch ((mine, taken, assigned)) {
+        (true, _, true) => 'Assigned to you',
+        (true, _, false) => "You're inspecting",
+        (_, true, true) =>
+          'Assigned to ${request.inspectorName ?? 'someone else'}',
+        (_, true, false) =>
+          '${request.inspectorName ?? 'Someone'} is inspecting',
+        _ => null,
+      },
       details: [
         '${request.sellerName} · ${car.phone}',
         car.address,
@@ -193,7 +200,11 @@ class _QueueCard extends StatelessWidget {
                       dimension: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : Text(mine ? 'Continue inspection' : 'Start inspection'),
+                  : Text(
+                      mine && !assigned
+                          ? 'Continue inspection'
+                          : 'Start inspection',
+                    ),
             ),
     );
   }

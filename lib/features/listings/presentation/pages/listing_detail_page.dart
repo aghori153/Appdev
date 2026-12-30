@@ -13,6 +13,7 @@ import '../../../../core/widgets/empty_view.dart';
 import '../../../../core/widgets/error_view.dart';
 import '../../../../core/widgets/loading_view.dart';
 import '../../../auth/domain/entities/app_user.dart';
+import '../../../auth/domain/entities/user_role.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../offers/presentation/cubit/offers_cubits.dart';
 import '../../../offers/presentation/widgets/offer_history.dart';
@@ -472,6 +473,8 @@ class _OfferBar extends StatelessWidget {
     final bid = listing.highestBid;
     final mine = me != null && me!.uid == listing.sellerId;
     final leading = me != null && listing.topBidderId == me!.uid;
+    // Inspectors and managers can look, but the rules refuse their offers.
+    final staff = me != null && me!.role != UserRole.user;
     final phase = BiddingWindow.phaseOf(listing, appClock.now());
     final open = phase == ListingPhase.open;
     final sold = phase == ListingPhase.sold;
@@ -543,8 +546,11 @@ class _OfferBar extends StatelessWidget {
     } else {
       button = FilledButton(
         key: const Key('make-offer'),
-        onPressed: open && me != null ? () => _makeOffer(context) : null,
+        onPressed: open && me != null && !staff
+            ? () => _makeOffer(context)
+            : null,
         child: Text(switch (phase) {
+          ListingPhase.open when staff => 'Members only',
           ListingPhase.sold => 'Sold',
           ListingPhase.open when leading => 'Raise offer',
           ListingPhase.open => 'Make an offer',

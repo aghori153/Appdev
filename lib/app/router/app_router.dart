@@ -5,8 +5,10 @@ import '../../core/prefs/app_prefs.dart';
 import '../../core/widgets/error_view.dart';
 import '../../features/auth/presentation/cubit/auth_cubit.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
+import '../../features/auth/presentation/pages/set_password_page.dart';
 import '../../features/auth/presentation/pages/sign_up_page.dart';
 import '../../features/auth/presentation/pages/splash_page.dart';
+import '../../features/auth/presentation/pages/suspended_page.dart';
 import '../../features/bidding/presentation/pages/activity_page.dart';
 import '../../features/bidding/presentation/pages/group_builder_page.dart';
 import '../../features/bidding/presentation/pages/my_offers_page.dart';
@@ -66,6 +68,14 @@ GoRouter buildRouter(
       GoRoute(
         path: AppRoutes.signUp,
         builder: (context, state) => const SignUpPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.setPassword,
+        builder: (context, state) => const SetPasswordPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.suspended,
+        builder: (context, state) => const SuspendedPage(),
       ),
       // The five tabs of the bottom bar, one branch each.
       StatefulShellRoute.indexedStack(

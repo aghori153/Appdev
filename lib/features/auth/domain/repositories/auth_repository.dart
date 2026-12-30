@@ -26,4 +26,10 @@ abstract interface class AuthRepository {
   });
 
   Future<Either<Failure, Unit>> signOut();
+
+  /// Replaces the signed-in user's [current] password with [next].
+  Future<Either<Failure, Unit>> changePassword({
+    required String current,
+    required String next,
+  });
 }

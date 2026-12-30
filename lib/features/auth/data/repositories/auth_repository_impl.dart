@@ -62,6 +62,23 @@ class AuthRepositoryImpl implements AuthRepository {
     });
   }
 
+  @override
+  Future<Either<Failure, Unit>> changePassword({
+    required String current,
+    required String next,
+  }) async {
+    final result = await _guard(() async {
+      await _remote.changePassword(current: current, next: next);
+      return unit;
+    });
+    // "Incorrect email or password" makes no sense here: there's no email.
+    return result.mapLeft(
+      (f) => f == mapAuthError('wrong-password')
+          ? const AuthFailure('The temporary password is not right.')
+          : f,
+    );
+  }
+
   /// Runs [action] and maps any exception to a [Failure].
   Future<Either<Failure, T>> _guard<T>(Future<T> Function() action) async {
     try {

@@ -60,6 +60,7 @@ class Listing extends Equatable {
     this.previousAskingPrice,
     this.reservedFor,
     this.reservedUntil,
+    this.takenDownReason,
   });
 
   final String id;
@@ -120,6 +121,10 @@ class Listing extends Equatable {
   /// [reservedUntil] while they choose. No answer by then means they take it.
   final String? reservedFor;
   final DateTime? reservedUntil;
+
+  /// Why a manager took this car off BidCar. Null for a car that was
+  /// withdrawn for a re-inspection, or never withdrawn.
+  final String? takenDownReason;
 
   bool get priceLowered =>
       previousAskingPrice != null && previousAskingPrice! > askingPrice;
@@ -210,6 +215,7 @@ class Listing extends Equatable {
     previousAskingPrice,
     reservedFor,
     reservedUntil,
+    takenDownReason,
     publishedAt,
   ];
 }

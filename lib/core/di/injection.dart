@@ -8,10 +8,12 @@ import 'package:supabase/supabase.dart';
 import '../../features/auth/data/datasources/auth_remote_data_source.dart';
 import '../../features/auth/data/repositories/auth_repository_impl.dart';
 import '../../features/auth/domain/repositories/auth_repository.dart';
+import '../../features/auth/domain/usecases/change_password.dart';
 import '../../features/auth/domain/usecases/session_usecases.dart';
 import '../../features/auth/domain/usecases/sign_in.dart';
 import '../../features/auth/domain/usecases/sign_up.dart';
 import '../../features/auth/presentation/cubit/auth_cubit.dart';
+import '../../features/auth/presentation/cubit/change_password_cubit.dart';
 import '../../features/bidding/data/datasources/bidding_remote_data_source.dart';
 import '../../features/bidding/data/repositories/bidding_repository_impl.dart';
 import '../../features/bidding/domain/repositories/bidding_repository.dart';
@@ -39,6 +41,12 @@ import '../../features/listings/presentation/bloc/listings_bloc.dart';
 import '../../features/listings/presentation/cubit/favourites_cubit.dart';
 import '../../features/listings/presentation/cubit/listing_detail_cubit.dart';
 import '../../features/listings/presentation/seller/seller_actions_cubit.dart';
+import '../../features/management/data/datasources/management_remote_data_source.dart';
+import '../../features/management/data/repositories/management_repository_impl.dart';
+import '../../features/management/domain/password_generator.dart';
+import '../../features/management/domain/repositories/management_repository.dart';
+import '../../features/management/domain/usecases/management_usecases.dart';
+import '../../features/management/presentation/cubit/management_cubits.dart';
 import '../../features/offers/data/datasources/offers_remote_data_source.dart';
 import '../../features/offers/data/repositories/offers_repository_impl.dart';
 import '../../features/offers/domain/repositories/offers_repository.dart';
@@ -86,6 +94,7 @@ Future<void> configureDependencies() async {
   _registerInspection();
   _registerOffers();
   _registerBidding();
+  _registerManagement();
 }
 
 void _registerAuth() {
@@ -99,6 +108,8 @@ void _registerAuth() {
     ..registerLazySingleton(() => SignOut(sl()))
     ..registerLazySingleton(() => GetCurrentUser(sl()))
     ..registerLazySingleton(() => WatchAuthState(sl()))
+    ..registerLazySingleton(() => ChangePassword(sl()))
+    ..registerFactory(() => ChangePasswordCubit(changePassword: sl()))
     // One session for the whole app, so a singleton.
     ..registerLazySingleton(
       () => AuthCubit(
@@ -225,6 +236,25 @@ void _registerBidding() {
     ..registerFactory(
       () => GroupBuilderCubit(watchLiveListings: sl(), clock: sl()),
     );
+}
+
+void _registerManagement() {
+  sl
+    ..registerLazySingleton(() => ManagementRemoteDataSource(firestore: sl()))
+    ..registerLazySingleton<ManagementRepository>(
+      () => ManagementRepositoryImpl(sl()),
+    )
+    ..registerLazySingleton(PasswordGenerator.new)
+    ..registerLazySingleton(() => WatchPeople(sl()))
+    ..registerLazySingleton(() => CreateInspector(sl(), sl()))
+    ..registerLazySingleton(() => SetSuspended(sl()))
+    ..registerLazySingleton(() => AssignInspection(sl()))
+    ..registerLazySingleton(() => TakeDownListing(sl()))
+    ..registerFactory(
+      () =>
+          ManagerActionsCubit(setSuspended: sl(), assign: sl(), takeDown: sl()),
+    )
+    ..registerFactory(() => CreateInspectorCubit(createInspector: sl()));
 }
 
 /// Clears every registration. Used by tests between runs.

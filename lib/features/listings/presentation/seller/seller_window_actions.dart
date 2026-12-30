@@ -325,6 +325,12 @@ class SellerWindowStatus extends StatelessWidget {
         'BidCar will put you in touch with the buyer.',
         showOffersButton ? _Action('See offers', onSeeOffers) : null,
       ),
+      ListingPhase.withdrawn when l.takenDownReason != null => (
+        Icons.gpp_bad_outlined,
+        'Taken down by BidCar',
+        'Reason: ${l.takenDownReason}',
+        null,
+      ),
       ListingPhase.withdrawn => (
         Icons.archive_outlined,
         'Replaced by a re-inspection',

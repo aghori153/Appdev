@@ -137,7 +137,10 @@ enum ActivityType {
   buyerChose,
   renewed,
   depositReleased,
-  sold;
+  sold,
+
+  /// A manager took the member's listing off BidCar.
+  takenDown;
 
   static ActivityType fromName(String? value) => ActivityType.values.firstWhere(
     (t) => t.name == value,

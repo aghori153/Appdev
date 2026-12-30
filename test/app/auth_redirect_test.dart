@@ -69,6 +69,28 @@ void main() {
     });
   });
 
+  group('held accounts', () {
+    test('a suspended account sees only the suspended page', () {
+      const state = Authenticated(TestUsers.suspended);
+      expect(authRedirect(state, AppRoutes.home), AppRoutes.suspended);
+      expect(authRedirect(state, AppRoutes.myOffers), AppRoutes.suspended);
+      expect(authRedirect(state, AppRoutes.suspended), isNull);
+    });
+
+    test('a new inspector must set a password first', () {
+      const state = Authenticated(TestUsers.newInspector);
+      expect(authRedirect(state, AppRoutes.login), AppRoutes.setPassword);
+      expect(authRedirect(state, AppRoutes.home), AppRoutes.setPassword);
+      expect(authRedirect(state, AppRoutes.setPassword), isNull);
+    });
+
+    test('both pages let go once they no longer apply', () {
+      const state = Authenticated(TestUsers.inspector);
+      expect(authRedirect(state, AppRoutes.setPassword), AppRoutes.home);
+      expect(authRedirect(state, AppRoutes.suspended), AppRoutes.home);
+    });
+  });
+
   group('first launch', () {
     test('a new phone sees the intro first, signed in or not', () {
       expect(

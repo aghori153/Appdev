@@ -34,8 +34,24 @@ String? authRedirect(
     return onPublicPage ? null : AppRoutes.login;
   }
 
-  // Signed in: leave the splash, intro, login and sign-up screens.
-  if (onPublicPage || location == AppRoutes.splash) return AppRoutes.home;
+  // A suspended account sees only why; a new inspector only the password
+  // form. Suspension comes first: it applies to them too.
+  final user = state.user;
+  final held = user.suspended
+      ? AppRoutes.suspended
+      : user.mustChangePassword
+      ? AppRoutes.setPassword
+      : null;
+  if (held != null) return location == held ? null : held;
+
+  // Signed in: leave the splash, intro, login and sign-up screens, and the
+  // two screens above once they no longer apply.
+  const passing = {
+    AppRoutes.splash,
+    AppRoutes.setPassword,
+    AppRoutes.suspended,
+  };
+  if (onPublicPage || passing.contains(location)) return AppRoutes.home;
   return null;
 }
 

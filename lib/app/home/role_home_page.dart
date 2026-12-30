@@ -5,10 +5,11 @@ import '../../core/widgets/loading_view.dart';
 import '../../features/auth/domain/entities/user_role.dart';
 import '../../features/auth/presentation/cubit/auth_cubit.dart';
 import '../../features/inspection/presentation/pages/inspector_queue_page.dart';
+import '../../features/management/presentation/pages/manager_home_page.dart';
 import 'home_page.dart';
 
 /// The home route: members get search and selling, inspectors get their
-/// inspection queue.
+/// inspection queue, managers their office.
 class RoleHomePage extends StatelessWidget {
   const RoleHomePage({super.key});
 
@@ -22,6 +23,7 @@ class RoleHomePage extends StatelessWidget {
     return switch (state.user.role) {
       UserRole.user => const HomePage(),
       UserRole.inspector => const InspectorQueuePage(),
+      UserRole.manager => const ManagerHomePage(),
     };
   }
 }
