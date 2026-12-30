@@ -6,7 +6,8 @@ Sellers ask for an inspection. A BidCar inspector photographs the car as a guide
 
 ## Features
 
-- **One account for everyone.** Every member can buy and sell; inspectors are staff. The home screen splits by the golden ratio: search takes 61.8%, posting a car 38.2%.
+- **One account for everyone.** Every member can buy and sell; inspectors and managers are staff. The home screen splits by the golden ratio: search takes 61.8%, posting a car 38.2%.
+- **Managers supervise, and don't trade.** They create and deactivate inspectors, assign inspections, suspend members, and take listings down with a reason the seller sees. The security rules enforce all of it, so a changed app gains nothing.
 - **360° inspection.**
   - A guided capture: 36 exterior frames and 12 interior frames, with an angle ring and an onion-skin overlay.
   - Damage hotspots with close-up photos.
@@ -79,7 +80,12 @@ flutter run                 # phone or emulator
 
 Firebase is already configured (`lib/firebase_options.dart`; these keys are public by design). Supabase settings are in `lib/core/supabase/supabase_config.dart`, and only the publishable key belongs there.
 
-**Make an inspector.** Sign up normally, then in **Firebase console → Firestore → users → (that user)**, set `role` to `inspector`. The app can't do this itself: the rules forbid it.
+**Make a manager.** Only possible in the Firebase console, for security:
+
+1. **Authentication → Users → Add user**: enter an email and password, then copy the new user's UID.
+2. **Firestore → users → Add document**, with that UID as the document ID and three string fields: `email`, `name`, and `role` set to `manager`.
+
+**Make an inspector.** Log in as the manager, open **Inspectors → Add inspector**, and pass on the login it shows. The password is generated, shown once and never stored; the inspector replaces it at first login.
 
 **Demo data.** As an inspector, tap **Load demo listings** (✨ in the queue's app bar). It publishes six cars with offers, and it works in release builds too. To hide it, build with `--dart-define=DEMO_TOOLS=false`.
 
@@ -111,7 +117,7 @@ flutter test --update-goldens --tags golden    # after a deliberate visual chang
 ```bash
 cd rules
 npm install
-npm test        # starts the emulator, runs 52 tests, stops it
+npm test        # starts the emulator, runs 67 tests, stops it
 ```
 
 You need Node 20+ and Java 21+. The Firebase CLI is pinned to v15 in `rules/package.json`, because v16 needs Java 25.
