@@ -6,6 +6,7 @@ import 'package:bidcar/features/offers/data/datasources/offers_remote_data_sourc
 import 'package:bidcar/features/offers/data/repositories/offers_repository_impl.dart';
 import 'package:bidcar/features/offers/domain/entities/offer.dart';
 import 'package:bidcar/features/offers/domain/offer_rules.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -194,6 +195,43 @@ void main() {
       expect((await listingDoc())['offerCount'], 3);
     });
 
+    group('when the rules refuse a write', () {
+      // Firestore answers "permission denied" at commit, after [before]
+      // has happened on the server.
+      Future<Either<Failure, Offer>> refusedAfter(
+        Future<void> Function(FirebaseFirestore db) before,
+      ) async {
+        final db = _RefusingFirestore(before);
+        await ListingsRemoteDataSource(firestore: db)
+            .put(testListing(id: 'l1', askingPrice: 4500000));
+        await seedBid(db, buyerId: 'b2', listingIds: ['l1']);
+        return OffersRepositoryImpl(OffersRemoteDataSource(firestore: db))
+            .placeOffer(
+              listingId: 'l1',
+              buyerId: 'b2',
+              buyerName: 'B',
+              amount: 4200000,
+            );
+      }
+
+      test('a lost race says what the top offer is now', () async {
+        final result = await refusedAfter(
+          (db) => db.collection('listings').doc('l1').update({
+            'highestBid': 4200000,
+            'topBidderId': 'b1',
+          }),
+        );
+        final failure = result.getLeft().toNullable();
+        expect(failure, isA<ValidationFailure>());
+        expect(failure!.message, contains('The top offer is Rs 42,00,000'));
+      });
+
+      test('a real permission problem still says so', () async {
+        final result = await refusedAfter((_) async {});
+        expect(result.getLeft().toNullable(), isA<PermissionFailure>());
+      });
+    });
+
     test('an offer needs a bid on the car first', () async {
       final result = await repository.placeOffer(
         listingId: 'l1',
@@ -275,4 +313,23 @@ void main() {
       });
     });
   });
+}
+
+class _RefusingFirestore extends FakeFirebaseFirestore {
+  _RefusingFirestore(this._before);
+
+  final Future<void> Function(FirebaseFirestore db) _before;
+
+  @override
+  Future<T> runTransaction<T>(
+    TransactionHandler<T> transactionHandler, {
+    Duration timeout = const Duration(seconds: 30),
+    int maxAttempts = 5,
+  }) async {
+    await _before(this);
+    throw FirebaseException(
+      plugin: 'cloud_firestore',
+      code: 'permission-denied',
+    );
+  }
 }

@@ -754,3 +754,23 @@ describe('managers', () => {
     );
   });
 });
+
+describe('two buyers at the same moment', () => {
+  it('equal offers sent together: exactly one is saved', async () => {
+    await app.createBid(as('b1'), 'b1', ['cityA']);
+    await app.createBid(as('b2'), 'b2', ['cityA']);
+    const results = await Promise.allSettled(
+      ['b1', 'b2'].map((buyerId) =>
+        app.placeOffer(as(buyerId), { listingId: 'cityA', buyerId, amount: 2600000 }),
+      ),
+    );
+    assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
+    const car = await read('listings/cityA');
+    assert.equal(car.offerCount, 1);
+    assert.equal(car.highestBid, 2600000);
+    await seed(async (db) => {
+      const offers = await getDocs(collection(db, 'listings', 'cityA', 'offers'));
+      assert.equal(offers.size, 1);
+    });
+  });
+});

@@ -64,11 +64,11 @@ class OffersRemoteDataSource {
   /// is on the server right now, then writes the offer, the new top offer
   /// and the Activity notes together.
   ///
-  /// If another buyer's offer lands between our read and our write,
-  /// Firestore discards our write and runs this function again. The second
-  /// run sees their offer, so a bid that no longer beats it is refused
-  /// instead of quietly overwriting a higher one. The outbid note is part
-  /// of the same write, so it goes to whoever was really on top.
+  /// If another buyer's offer lands between our read and our write, ours is
+  /// never saved. Either Firestore runs this function again with their offer
+  /// in view and the check refuses it, or the security rules refuse the late
+  /// write first (see [_explainRefusal]). The outbid note is part of the
+  /// same write, so it goes to whoever was really on top.
   Future<Offer> placeOffer({
     required String listingId,
     required String buyerId,
@@ -83,7 +83,7 @@ class OffersRemoteDataSource {
     }
     final listingRef = _listing(listingId);
     final offerRef = _offers(listingId).doc();
-    return _firestore.runTransaction((tx) async {
+    final placed = _firestore.runTransaction((tx) async {
       final snapshot = await tx.get(listingRef);
       final bidSnap = await tx.get(_bid(bidId));
       final data = snapshot.data();
@@ -156,6 +156,35 @@ class OffersRemoteDataSource {
         bidId: bidId,
       );
     });
+    try {
+      return await placed;
+    } on FirebaseException catch (e) {
+      if (e.code == 'permission-denied') {
+        await _explainRefusal(listingId, buyerId, amount);
+      }
+      rethrow;
+    }
+  }
+
+  /// Two buyers can send at the same moment. The rules refuse the later one
+  /// because it no longer beats the top offer, but all Firestore reports is
+  /// "permission denied". This reads the listing again and says what really
+  /// happened, if the offer rules explain it.
+  Future<void> _explainRefusal(
+    String listingId,
+    String buyerId,
+    int amount,
+  ) async {
+    final latest = await _listing(listingId).get();
+    final data = latest.data();
+    if (data == null) return;
+    final problem = OfferRules.check(
+      listing: ListingModel.fromMap(latest.id, data),
+      buyerId: buyerId,
+      amount: amount,
+      now: _clock.now(),
+    );
+    if (problem != null) throw OfferRuleException(problem);
   }
 
   Stream<List<Offer>> watchOffers(String listingId) {
